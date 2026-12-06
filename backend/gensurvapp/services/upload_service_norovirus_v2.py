@@ -20,6 +20,7 @@ from gensurvapp.services.norovirus_v2_validation import (
     validate_norovirus_v2_fields,
 )
 from gensurvapp.utils import generate_cleaned_file, validate_and_save_csv
+from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
 
 
 SAMPLE_ID_COLUMN = "lab_sequence_id"
@@ -244,6 +245,7 @@ def _persist_upload(
                 sample_id=sample_id,
             )
 
+    schedule_statistics_refresh(submission.pk)
     return submission
 
 

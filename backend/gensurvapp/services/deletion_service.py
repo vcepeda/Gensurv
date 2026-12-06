@@ -89,6 +89,8 @@ def safe_delete_submission(submission, trash_dir=None, dry_run=False, log=print)
     if not dry_run:
         submission_id = submission.id
         submission.delete()
+        from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
+        schedule_statistics_refresh()
         log(f"Submission {submission_id} deleted.")
     else:
         log(f"Would delete Submission {submission.id} (dry-run).")

@@ -37,6 +37,7 @@ from gensurvapp.models import *
 from gensurvapp.services.dashboard_service import build_dashboard_rows_for_user
 from gensurvapp.services.global_stats_service import recompute_global_statistics, _get_submission_metadata_df, _normalize_text
 from gensurvapp.services.bactopia_report_service import load_bactopia_report
+from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
 from gensurvapp.services.results_view_service import build_sample_analyses
 from gensurvapp.scripts.serializers import (
     SubmissionDashboardRowSerializer,
@@ -489,6 +490,7 @@ class AdminToggleAnalysisStatusAPIView(APIView):
             sample_id=sample_id,
             defaults=defaults,
         )
+        schedule_statistics_refresh()
 
         return Response(
             {
@@ -670,6 +672,7 @@ class ResubmitFileAPIView(APIView):
 
         new_file.seek(0)
         old.save()
+        schedule_statistics_refresh(submission.pk)
 
         if warnings:
             submission.metadata_warnings = message
@@ -1061,6 +1064,30 @@ class SubmissionResultsDashboardAPIView(APIView):
                 .values_list("sample_id", flat=True)
             )
         )
+        if submission.submission_type == "cogdat":
+            from gensurvapp.services.cogdat_variant_service import variant_for_lineage
+            uploaded_ids = submission.files.filter(file_type="fastq").exclude(
+                sample_id=""
+            ).values_list("sample_id", flat=True).distinct()
+            sample_ids = sorted(set(sample_ids).union(uploaded_ids))
+            roster = CogdatSampleId.objects.in_bulk(sample_ids, field_name="sample_id")
+            samples = []
+            for number, sample_id in enumerate(sample_ids, start=1):
+                record = roster.get(sample_id)
+                samples.append({
+                    "sample_number": number,
+                    "lineage": record.pangolin_recent if record else "",
+                    "variant": variant_for_lineage(record.pangolin_recent) if record else "",
+                    "ena_accessions": record.ena_accessions if record else [],
+                    "gisaid_id": record.gisaid_id if record else "",
+                })
+            return Response({
+                "submission_id": submission.id,
+                "submission_type": submission.submission_type,
+                "total": len(samples),
+                "samples": samples,
+            })
+
         report_rows = load_bactopia_report()
         metadata_lookup = _sample_metadata_lookup(submission)
 
@@ -1300,22 +1327,18 @@ class GlobalStatisticsAPIView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        global_stats = GlobalStatistics.objects.filter(singleton_key=1).first()
-        if not global_stats:
-            global_stats = recompute_global_statistics()
-
-        return Response({
-            "stats_version": global_stats.stats_version,
-            "last_recomputed_at": global_stats.last_recomputed_at,
-            "total_submissions": global_stats.total_submissions,
-            "total_metadata_rows": global_stats.total_metadata_rows,
-            "total_fastq_files": global_stats.total_fastq_files,
-            "total_antibiotics_files": global_stats.total_antibiotics_files,
-            "total_unique_sample_identifiers": global_stats.total_unique_sample_identifiers,
-            "total_unique_isolate_species": global_stats.total_unique_isolate_species,
-            "platform_counts": global_stats.platform_counts,
-            "sir_counts": global_stats.sir_counts,
-            "mic_numeric_values": global_stats.mic_numeric_values,
-            "map_location_counts": global_stats.map_location_counts,
-            "qc_rank_counts": global_stats.qc_rank_counts,
-        })
+        if request.query_params.get("type") == "cogdat-lineage-snapshot":
+            import json
+            snapshot = Path(settings.MEDIA_ROOT) / "statistics" / "cogdat_lineages.json"
+            try:
+                with snapshot.open(encoding="utf-8") as source:
+                    return Response(json.load(source))
+            except FileNotFoundError:
+                return Response({"detail": "The lineage chart has not been published yet."}, status=404)
+        project = request.query_params.get("type") or "all"
+        if project not in {"all", "gensurv", "num-sar_norovirus", "cogdat"}:
+            return Response({"detail": "Unknown statistics type."}, status=400)
+        snapshot = StatisticsSnapshot.objects.filter(singleton_key=1).first()
+        if not snapshot or project not in snapshot.payload:
+            return Response({"detail": "Statistics have not been initialized. Run backfill_statistics --all."}, status=503)
+        return Response(snapshot.payload[project])

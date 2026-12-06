@@ -35,3 +35,10 @@ postgres_*
 backend/media/
 manual_test_files/
 backend/gensurvapp/management/commands/seed_dummy_results.py
+CoGDat_202604272334.csv
+cogdat_monthly_lineage_counts.csv
+CoGDat_202604301148.csv
+CoGDat_*.csv*
+cogdat_*.csv
+cogdat_*chart.png
+/planned-statistics.md

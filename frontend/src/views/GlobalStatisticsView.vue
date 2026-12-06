@@ -16,20 +16,17 @@
       </li>
     </ul>
 
-    <section class="card mb-4" aria-labelledby="planned-statistics-title">
-      <div class="card-body">
-        <h2 id="planned-statistics-title" class="h5">Planned statistics — {{ activeTabConfig.label }}</h2>
-        <p class="text-muted">{{ activeTabConfig.note }} These statistics are planned; no new values or charts are available yet.</p>
-        <ul class="row mb-0 ps-3">
-          <li v-for="item in activeTabConfig.planned" :key="item" class="col-12 col-md-6 mb-2">
-            {{ item }}
-          </li>
-        </ul>
-      </div>
-    </section>
+    <div v-show="activeTab === 'num-sar_norovirus'">
+      <PathogenStatisticsPanel :active="activeTab === 'num-sar_norovirus'" submission-type="num-sar_norovirus" />
+    </div>
+
+    <div v-show="activeTab === 'cogdat'">
+      <CogdatUploadStatistics :active="activeTab === 'cogdat'" />
+      <CogdatLineageSnapshot :active="activeTab === 'cogdat'" />
+    </div>
 
     <!-- v-show, not v-if: the Plotly charts and Leaflet map are bound to these DOM nodes. -->
-    <div v-show="activeTab === 'all'">
+    <div v-show="activeTab === 'all' || activeTab === 'gensurv'">
       <div v-if="loading" class="text-center">
         <div class="spinner-border text-primary" role="status">
           <span class="visually-hidden">Loading...</span>
@@ -42,6 +39,42 @@
       </div>
 
       <div v-else>
+        <div v-show="activeTab === 'all'">
+        <section class="card mb-4">
+          <div class="card-header"><h2 class="h5 mb-0">Submissions and samples by project</h2></div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table align-middle">
+                <thead><tr><th>Project</th><th>Submissions</th><th>Unique samples</th><th>Sequencing files</th></tr></thead>
+                <tbody>
+                  <tr v-for="project in stats.overview?.projects || []" :key="project.type">
+                    <td>{{ project.label }}</td><td>{{ project.submissions }}</td>
+                    <td>{{ project.samples }}</td><td>{{ project.fastq_files }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+        <section class="card mb-4">
+          <div class="card-header"><h2 class="h5 mb-0">Uploads over time</h2></div>
+          <div class="card-body">
+            <div v-if="stats.overview?.monthly_uploads?.length" ref="uploadsChartRef" class="plotly-chart"></div>
+            <p v-else class="text-muted mb-0">No submissions available.</p>
+          </div>
+        </section>
+        <section class="card mb-4">
+          <div class="card-header"><h2 class="h5 mb-0">Analysis status</h2></div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div v-for="(count, status) in stats.overview?.analysis_status_counts || {}" :key="status" class="col">
+                <div class="text-center p-3 border rounded">
+                  <h4>{{ count }}</h4><span class="text-capitalize">{{ status }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
         <div class="card mb-4">
           <div class="card-header bg-primary text-white">
             <h5 class="mb-0">Overview</h5>
@@ -86,7 +119,7 @@
 
         <div class="card mb-4">
           <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">QC Pass/Fail Overview</h5>
+            <h5 class="mb-0">Bactopia QC Pass/Fail Overview</h5>
           </div>
           <div class="card-body">
             <div class="row g-3 text-center mb-2">
@@ -126,6 +159,9 @@
           </div>
         </div>
 
+        </div>
+        <div v-show="activeTab === 'gensurv'">
+        <PathogenStatisticsPanel :active="activeTab === 'gensurv'" />
         <div class="card mb-4">
           <div class="card-header bg-primary text-white">
             <h5 class="mb-0">Sequencing Platform Distribution</h5>
@@ -137,29 +173,9 @@
           </div>
         </div>
 
-        <div class="card mb-4">
-          <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">Antibiotics SIR Distribution</h5>
-          </div>
-          <div class="card-body">
-            <div class="chart-wrap">
-              <div ref="sirChartRef" class="plotly-chart"></div>
-            </div>
-          </div>
-        </div>
 
-        <div class="card mb-4" v-if="micValues.length > 0">
-          <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">Antibiotics MIC Distribution</h5>
-          </div>
-          <div class="card-body">
-            <div class="chart-wrap">
-              <div ref="micChartRef" class="plotly-chart"></div>
-            </div>
-          </div>
         </div>
-
-        <div class="card mb-4" v-if="germanyTotalCount > 0">
+        <div class="card mb-4" v-show="activeTab === 'all'" v-if="germanyTotalCount > 0">
           <div class="card-header bg-primary text-white">
             <h5 class="mb-0">Data Origin</h5>
           </div>
@@ -181,44 +197,28 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import bundeslaenderGeoJson from "../assets/bundeslaender.geo.json";
 import apiClient from "../api/client";
+import PathogenStatisticsPanel from "../components/PathogenStatisticsPanel.vue";
+import CogdatLineageSnapshot from "../components/CogdatLineageSnapshot.vue";
+import CogdatUploadStatistics from "../components/CogdatUploadStatistics.vue";
 
 const Plotly = PlotlyModule?.default || PlotlyModule;
 
 const STATS_TABS = [
-  {
-    value: "all", label: "All",
-    note: "Combined statistics across submission types. The existing overview remains below.",
-    planned: ["Submissions and samples by submission type", "Uploads over time", "Sequencing-file counts and total size", "Pending, completed, and failed analyses", "QC outcomes", "Metadata coverage and completeness by submission type"],
-  },
-  {
-    value: "gensurv", label: "Gensurv",
-    note: "Statistics based on Gensurv metadata and linked antibiotic data.",
-    planned: ["Submission and sample counts over time", "Species distribution", "Collection dates and geographic distribution", "Sample sources, sampling strategies, and collection methods", "Sequencing platforms, sequencing types, and library-preparation kits", "Susceptibility by antibiotic and species", "MIC distributions per antibiotic", "Analysis status, QC, and metadata completeness"],
-  },
-  {
-    value: "num-sar_norovirus", label: "NUM-SAR",
-    note: "Statistics based on the updated Norovirus metadata.",
-    planned: ["Submission and sample counts over time", "Species, subtypes, and typing strategies", "Collection dates and geographic distribution", "Isolation sources and storage duration", "Sequencing reasons, platforms, and instruments", "Suspected outbreak status", "Aggregated age groups, sex, and patient status", "Sampling-to-receiving and receiving-to-sequencing times", "Repository participation", "Analysis status, QC, and metadata completeness"],
-  },
-  {
-    value: "cogdat", label: "COGDAT",
-    note: "Based on upload and analysis records. Species, platform, and location breakdowns require an additional reliable metadata source.",
-    planned: ["Submission and sample counts", "Uploads over time", "Sequencing-file counts and total size", "Pending, completed, and failed analyses", "QC outcomes"],
-  },
+  { value: "all", label: "All" },
+  { value: "gensurv", label: "Gensurv" },
+  { value: "num-sar_norovirus", label: "NUM-SAR" },
+  { value: "cogdat", label: "COGDAT" },
 ];
 
 const activeTab = ref("all");
-const activeTabConfig = computed(() => STATS_TABS.find((tab) => tab.value === activeTab.value) || STATS_TABS[0]);
 const loading = ref(false);
 const error = ref("");
 const stats = ref({});
 
 const platformChartRef = ref(null);
-const sirChartRef = ref(null);
-const micChartRef = ref(null);
+const uploadsChartRef = ref(null);
 const mapContainerRef = ref(null);
 
-const micValues = ref([]);
 const germanyTotalCount = ref(0);
 const germanyLocations = ref([]);
 
@@ -265,9 +265,25 @@ function formatDate(iso) {
   return d.toLocaleString();
 }
 
+function renderUploadsChart() {
+  if (!uploadsChartRef.value || !Plotly?.react) return;
+  const rows = stats.value?.overview?.monthly_uploads || [];
+  Plotly.react(uploadsChartRef.value, [{
+    type: "bar",
+    x: rows.map((row) => row.month),
+    y: rows.map((row) => row.submissions),
+    marker: { color: "#42d1b8" },
+    hovertemplate: "%{x}<br>%{y} submissions<extra></extra>",
+  }], {
+    margin: { t: 20, r: 20, b: 65, l: 65 },
+    xaxis: { type: "category", title: { text: "Submission month" } },
+    yaxis: { title: { text: "Submissions" }, rangemode: "tozero", tickformat: ",d" },
+  }, { displayModeBar: false, responsive: true });
+}
+
 function renderPlatformChart() {
   if (!platformChartRef.value || !Plotly?.react) return;
-  const platform = stats.value?.platform_counts || {};
+  const platform = stats.value?.overview?.gensurv?.platform_counts || {};
   const labels = ["Single-end (R1)", "Paired-end (R1 + R2)", "Nanopore", "PacBio"];
   const values = [
     platform.illumina_r1_only || 0,
@@ -294,45 +310,6 @@ function renderPlatformChart() {
         rangemode: "tozero",
         automargin: true,
       },
-    },
-    { displayModeBar: false, responsive: true }
-  );
-}
-
-function renderSirChart() {
-  if (!sirChartRef.value || !Plotly?.react) return;
-  const sir = stats.value?.sir_counts || {};
-  const values = [sir.resistant || 0, sir.intermediate || 0, sir.susceptible || 0];
-
-  Plotly.react(
-    sirChartRef.value,
-    [{ type: "pie", labels: ["Resistant", "Intermediate", "Susceptible"], values, textinfo: "label+percent", hoverinfo: "label+value+percent", textfont: { color: "black" } }],
-    { font: { color: "black" }, margin: { t: 10, r: 10, b: 10, l: 10 }, showlegend: true },
-    { displayModeBar: false, responsive: true }
-  );
-}
-
-function renderMicChart() {
-  if (!micChartRef.value || !Plotly?.react || micValues.value.length === 0) return;
-
-  Plotly.react(
-    micChartRef.value,
-    [{ type: "histogram", x: micValues.value, marker: { color: "#0d6efd" } }],
-    {
-      font: { color: "black" },
-      paper_bgcolor: "#ffffff",
-      plot_bgcolor: "#ffffff",
-      margin: { t: 20, r: 20, b: 75, l: 78 },
-      xaxis: {
-        title: { text: "MIC Value", standoff: 12, font: { color: "black", size: 14 } },
-        automargin: true,
-      },
-      yaxis: {
-        title: { text: "Frequency", standoff: 10, font: { color: "black", size: 14 } },
-        rangemode: "tozero",
-        automargin: true,
-      },
-      bargap: 0.08,
     },
     { displayModeBar: false, responsive: true }
   );
@@ -634,14 +611,13 @@ async function renderGermanyMap() {
 async function renderCharts() {
   await nextTick();
   renderPlatformChart();
-  renderSirChart();
-  renderMicChart();
+  renderUploadsChart();
   await renderGermanyMap();
 }
 
 function handleResize() {
-  if (activeTab.value !== "all") return;
-  [platformChartRef.value, sirChartRef.value, micChartRef.value].forEach((chartEl) => {
+  if (!["all", "gensurv"].includes(activeTab.value)) return;
+  [platformChartRef.value, uploadsChartRef.value].forEach((chartEl) => {
     if (chartEl && Plotly?.Plots?.resize) {
       Plotly.Plots.resize(chartEl);
     }
@@ -651,7 +627,7 @@ function handleResize() {
 
 async function selectTab(tab) {
   activeTab.value = tab;
-  if (tab !== "all") return;
+  if (!["all", "gensurv"].includes(tab)) return;
   // The charts and map can't measure themselves while hidden.
   await nextTick();
   handleResize();
@@ -665,8 +641,6 @@ async function fetchGlobalStatistics() {
     const res = await apiClient.get("/api/statistics/global/");
     stats.value = res.data || {};
 
-    const values = Array.isArray(stats.value?.mic_numeric_values) ? stats.value.mic_numeric_values : [];
-    micValues.value = values.filter((value) => Number.isFinite(Number(value))).map((value) => Number(value));
 
     const mapRows = Array.isArray(stats.value?.map_location_counts) ? stats.value.map_location_counts : [];
     const cityAggregate = new Map();
@@ -706,8 +680,7 @@ async function fetchGlobalStatistics() {
     await nextTick();
     if (!error.value) {
       renderPlatformChart();
-      renderSirChart();
-      renderMicChart();
+      renderUploadsChart();
       await renderGermanyMap();
     }
   }
@@ -720,7 +693,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", handleResize);
-  [platformChartRef.value, sirChartRef.value, micChartRef.value].forEach((chartEl) => {
+  [platformChartRef.value, uploadsChartRef.value].forEach((chartEl) => {
     if (chartEl && Plotly?.purge) {
       Plotly.purge(chartEl);
     }
