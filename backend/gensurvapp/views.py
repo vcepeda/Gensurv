@@ -1065,15 +1065,30 @@ class SubmissionResultsDashboardAPIView(APIView):
             )
         )
         if submission.submission_type == "cogdat":
+            import re
             from gensurvapp.services.cogdat_variant_service import variant_for_lineage
             uploaded_ids = submission.files.filter(file_type="fastq").exclude(
                 sample_id=""
             ).values_list("sample_id", flat=True).distinct()
             sample_ids = sorted(set(sample_ids).union(uploaded_ids))
             roster = CogdatSampleId.objects.in_bulk(sample_ids, field_name="sample_id")
+
+            # COGDAT fastq uploads are named by ENA run accession (e.g.
+            # "ERR11500644.fastq.gz"), not by the roster's own sample_id
+            # format (e.g. "Vi_10018_01-25-2023") - fall back to matching via
+            # the roster's ena_accessions when the direct sample_id lookup misses.
+            accession_index = {}
+            for record in CogdatSampleId.objects.exclude(ena_accessions=[]):
+                for accession in record.ena_accessions:
+                    accession_index[accession] = record
+
             samples = []
             for number, sample_id in enumerate(sample_ids, start=1):
                 record = roster.get(sample_id)
+                if record is None:
+                    match = re.search(r"(?:ERR|ERS|ERX)[0-9]+", sample_id)
+                    if match:
+                        record = accession_index.get(match.group(0))
                 samples.append({
                     "sample_number": number,
                     "lineage": record.pangolin_recent if record else "",
