@@ -118,3 +118,5 @@ class Command(BaseCommand):
             ))
         else:
             self.stdout.write(self.style.SUCCESS(f"Linked {linked} sample(s) to their Bactopia results."))
+            from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
+            schedule_statistics_refresh()

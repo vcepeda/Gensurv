@@ -5,7 +5,7 @@ import pandas as pd
 from django.db import transaction
 
 from gensurvapp.models import Submission, UploadedFile, AnalysisResult
-from gensurvapp.services.global_stats_service import recompute_global_statistics
+from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
 from gensurvapp.utils import validate_and_save_csv, generate_cleaned_file
 from gensurvapp.constants import METADATA_COLUMNS, ESSENTIAL_METADATA_COLUMNS, ANTIBIOTICS_COLUMNS
 
@@ -558,7 +558,7 @@ def handle_single_upload(*, user, metadata_file, uploaded_antibiotics_file, fast
     upload_duration = time.time() - server_start
 
     try:
-        recompute_global_statistics()
+        schedule_statistics_refresh(submission.pk)
     except Exception as exc:
         logger.warning(f"Global statistics recompute failed after single upload: {exc}")
 
@@ -900,7 +900,7 @@ def handle_bulk_upload(*, user, metadata_file, antibiotics_files, fastq_files, s
     upload_duration = time.time() - server_start
 
     try:
-        recompute_global_statistics()
+        schedule_statistics_refresh(submission.pk)
     except Exception as exc:
         logger.warning(f"Global statistics recompute failed after bulk upload: {exc}")
 

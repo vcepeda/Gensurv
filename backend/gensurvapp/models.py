@@ -179,6 +179,12 @@ class GlobalStatistics(models.Model):
         return f"Global Statistics v{self.stats_version}"
 
 
+class StatisticsSnapshot(models.Model):
+    singleton_key = models.PositiveSmallIntegerField(default=1, unique=True)
+    payload = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class CogdatSampleId(models.Model):
     """
     Roster of valid COGDAT sample IDs, refreshed from the project's periodic
@@ -187,6 +193,9 @@ class CogdatSampleId(models.Model):
     since those submissions have no metadata file to declare sample IDs.
     """
     sample_id = models.CharField(max_length=100, unique=True)
+    ena_accessions = models.JSONField(default=list)
+    pangolin_recent = models.TextField(blank=True, default="")
+    gisaid_id = models.CharField(max_length=100, blank=True, default="")
     imported_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

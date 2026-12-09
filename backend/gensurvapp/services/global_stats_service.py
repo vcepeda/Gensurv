@@ -51,13 +51,12 @@ def _read_uploaded_file_df(file_field):
 def _get_submission_metadata_df(submission):
     metadata_files = submission.files.filter(file_type__in=METADATA_FILE_TYPES).order_by("id")
 
-    cleaned_first = [f for f in metadata_files if f.cleaned_file]
-    raw_next = [f for f in metadata_files if f.file]
+    cleaned_first = [f.cleaned_file for f in metadata_files if f.cleaned_file]
+    raw_next = [f.file for f in metadata_files if f.file]
 
     ordered_candidates = cleaned_first + raw_next
 
-    for file_obj in ordered_candidates:
-        candidate = file_obj.cleaned_file if file_obj.cleaned_file else file_obj.file
+    for candidate in ordered_candidates:
         df = _read_uploaded_file_df(candidate)
         if df is not None:
             return df
@@ -86,6 +85,11 @@ def _json_safe_numbers(values):
 
 @transaction.atomic
 def recompute_global_statistics():
+    from gensurvapp.models import StatisticsSnapshot
+    from gensurvapp.services.statistics_snapshot_service import save_statistics_snapshot
+
+    snapshot, _ = StatisticsSnapshot.objects.get_or_create(singleton_key=1)
+    snapshot = StatisticsSnapshot.objects.select_for_update().get(pk=snapshot.pk)
     submissions = list(Submission.objects.all().order_by("id"))
 
     platform_counts = {
@@ -103,6 +107,16 @@ def recompute_global_statistics():
     mic_values = []
     location_counter = Counter()
     global_sample_ids = set()
+    cogdat_file_ids = (
+        UploadedFile.objects.filter(submission__submission_type="cogdat", file_type="fastq")
+        .exclude(sample_id="")
+        .values_list("sample_id", flat=True)
+        .distinct()
+    )
+    for sample_id in cogdat_file_ids.iterator():
+        normalized = _normalize_text(sample_id)
+        if normalized:
+            global_sample_ids.add(normalized.lower())
     global_isolate_species = set()
 
     total_metadata_rows = 0
@@ -129,9 +143,15 @@ def recompute_global_statistics():
         if metadata_df is None:
             continue
 
-        if "sample identifier" in metadata_df.columns:
-            sample_series = metadata_df["sample identifier"].map(_normalize_text)
-            global_sample_ids.update([value.lower() for value in sample_series if value])
+        sample_columns = ["sample identifier"]
+        if submission.submission_type == "num-sar_norovirus":
+            sample_columns.append("lab_sequence_id")
+        available_columns = [column for column in sample_columns if column in metadata_df.columns]
+        if available_columns:
+            for values in metadata_df[available_columns].itertuples(index=False, name=None):
+                sample_id = next(filter(None, map(_normalize_text, values)), None)
+                if sample_id:
+                    global_sample_ids.add(sample_id.lower())
 
         if "isolate species" in metadata_df.columns:
             species_series = metadata_df["isolate species"].map(_normalize_text)
@@ -182,6 +202,7 @@ def recompute_global_statistics():
     global_stats.qc_rank_counts = _compute_qc_rank_counts()
     global_stats.save()
 
+    save_statistics_snapshot(snapshot, global_stats)
     return global_stats
 
 

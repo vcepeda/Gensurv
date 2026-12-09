@@ -2,6 +2,8 @@
   <div class="container-fluid py-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <div>
+        <h1 v-if="isCogdat" class="mb-1">Submission #{{ submissionId }} results (COGDAT)</h1>
+        <template v-else-if="!loading">
         <h1 class="mb-1">Submission {{ submissionId }} Results Dashboard<span v-if="submissionTypeLabel"> ({{ submissionTypeLabel }})</span></h1>
         <p class="lead mb-1">Explore each sample's pipeline status and results, from Bactopia's own QC summary.</p>
         <p class="mb-1">
@@ -22,11 +24,65 @@
             </li>
           </ul>
         </details>
+        </template>
       </div>
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
     <div v-else-if="loading" class="text-muted">Loading…</div>
+
+    <section v-else-if="isCogdat" class="card shadow-sm overflow-hidden cogdat-card">
+      <h2 class="card-header h6 py-3 mb-0">Samples in submission #{{ submissionId }}</h2>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 cogdat-results">
+          <thead>
+            <tr>
+              <th scope="col" class="cogdat-number">#</th>
+              <th scope="col" class="cogdat-lineage">Lineage</th>
+              <th scope="col">Variant</th>
+              <th scope="col" class="cogdat-external-heading">External IDs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="sample in samples" :key="sample.sample_number">
+              <td>{{ sample.sample_number }}</td>
+              <td>{{ sample.lineage || "—" }}</td>
+              <td>{{ sample.variant || "—" }}</td>
+              <td class="cogdat-external">
+                <template v-if="sample.ena_accessions.length">
+                  <a
+                    v-for="accession in sample.ena_accessions"
+                    :key="accession"
+                    :href="`https://www.ebi.ac.uk/ena/browser/view/${encodeURIComponent(accession)}`"
+                    class="cogdat-ena rounded-pill px-2 my-1"
+                  >ENA {{ accession }}</a>
+                </template>
+                <span v-else class="text-muted">Not deposited</span>
+                <div v-if="sample.gisaid_id" class="cogdat-gisaid rounded-pill px-2 my-1">
+                  <span>GISAID {{ sample.gisaid_id }}</span>
+                  <span class="gisaid-info" tabindex="0" aria-label="GISAID access information">
+                    ⓘ
+                    <span role="tooltip" class="gisaid-tooltip">Results are available on gisaid.org for registered users.</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-sm py-0"
+                    :aria-label="`Copy GISAID ID for sample ${sample.sample_number}`"
+                    title="Copy GISAID ID"
+                    @click="copyGisaid(sample)"
+                  ><i class="bi bi-copy" aria-hidden="true"></i></button>
+                </div>
+                <div v-else class="text-muted">Not on GISAID</div>
+              </td>
+            </tr>
+            <tr v-if="!samples.length">
+              <td colspan="4" class="text-center text-muted">No samples available.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div role="status" class="visually-hidden">{{ copyStatus }}</div>
+    </section>
 
     <template v-else>
       <div class="card mb-3 shadow-sm">
@@ -249,6 +305,17 @@ const STAGE_DESCRIPTIONS = {
 const route = useRoute();
 const submissionId = computed(() => Number(route.params.submissionId));
 const submissionType = ref("");
+const isCogdat = computed(() => submissionType.value === "cogdat");
+const copyStatus = ref("");
+
+async function copyGisaid(sample) {
+  try {
+    await navigator.clipboard.writeText(sample.gisaid_id);
+    copyStatus.value = `Copied GISAID ID for sample ${sample.sample_number}.`;
+  } catch {
+    copyStatus.value = "Could not copy. Select the GISAID ID and copy it manually.";
+  }
+}
 const submissionTypeLabel = computed(() => ({
   gensurv: "Gensurv",
   bacteria: "Gensurv",
@@ -372,6 +439,74 @@ onMounted(fetchDashboard);
 </script>
 
 <style scoped>
+.cogdat-card {
+  max-width: 1296px;
+  margin-inline: auto;
+  border-color: #dfe6ee;
+  border-radius: 0.9rem;
+}
+
+.cogdat-card .card-header {
+  background: #f8fafc;
+  border-bottom-color: #e4eaf1;
+}
+
+.cogdat-results th {
+  background: var(--num-slate);
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cogdat-results .cogdat-number { width: 10%; }
+.cogdat-results .cogdat-lineage { width: 25%; }
+.cogdat-results td {
+  padding-block: 0.55rem;
+  border-color: #edf1f5;
+}
+
+.cogdat-results .cogdat-external {
+  background: color-mix(in srgb, var(--num-aqua) 6%, white);
+}
+
+.cogdat-ena {
+  display: table;
+  background: color-mix(in srgb, var(--num-aqua) 22%, white);
+  color: var(--num-slate-dark);
+  font-weight: 600;
+}
+
+.cogdat-gisaid {
+  display: table;
+  background: #fff6d8;
+  color: var(--num-slate-dark);
+  font-weight: 600;
+}
+
+.gisaid-info {
+  display: inline-block;
+  margin-left: 0.4rem;
+  cursor: help;
+}
+
+.gisaid-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  max-width: 260px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--num-slate);
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.gisaid-info:hover .gisaid-tooltip,
+.gisaid-info:focus .gisaid-tooltip {
+  display: block;
+}
 .qc-legend li {
   display: flex;
   align-items: center;

@@ -57,8 +57,8 @@ def handle_cogdat_upload(*, user, fastq_files, dry_run=False):
     upload_duration = time.time() - server_start
 
     try:
-        from gensurvapp.services.global_stats_service import recompute_global_statistics
-        recompute_global_statistics()
+        from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
+        schedule_statistics_refresh(submission.pk)
     except Exception as exc:
         logger.warning(f"Global statistics recompute failed after COGDAT upload: {exc}")
 

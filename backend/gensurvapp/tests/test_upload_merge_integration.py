@@ -77,6 +77,22 @@ class UploadMergeIntegrationTests(TestCase):
         self.assertEqual(UploadedFile.objects.count(), 0)
         self.assertEqual(list(self.media.rglob("*.csv")), [])
 
+    def test_upload_refreshes_saved_statistics_after_commit(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.upload([self.row()])
+            self.assertEqual(response.status_code, 201, response.data)
+            self.assertEqual(self.client.get("/api/statistics/global/?type=num-sar_norovirus").status_code, 503)
+        snapshot = self.client.get("/api/statistics/global/?type=num-sar_norovirus")
+        self.assertEqual(snapshot.status_code, 200)
+        self.assertEqual(snapshot.data["unique_samples"], 1)
+        self.assertEqual(snapshot.data["total_submissions"], 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.upload([self.row("SECOND"), self.row("THIRD")], bulk=True)
+            self.assertEqual(response.status_code, 201, response.data)
+        snapshot = self.client.get("/api/statistics/global/?type=num-sar_norovirus")
+        self.assertEqual(snapshot.data["unique_samples"], 3)
+        self.assertEqual(snapshot.data["total_submissions"], 2)
+
     def test_single_bulk_persistence_and_dashboard_files(self):
         for bulk in (False, True):
             with self.subTest(bulk=bulk):
