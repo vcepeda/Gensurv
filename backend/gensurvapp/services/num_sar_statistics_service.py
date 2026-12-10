@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 
 from gensurvapp.models import Submission
-from gensurvapp.services.gensurv_statistics_service import _calendar_months
+from gensurvapp.services.gensurv_statistics_service import MIN_COLLECTION_YEAR, _calendar_months
 from gensurvapp.services.global_stats_service import _get_submission_metadata_df, _normalize_text
 from gensurvapp.utils import _load_ncbi_taxonomy_lookup
 
@@ -58,7 +58,7 @@ def build_num_sar_statistics():
                     break
                 except ValueError:
                     continue
-            if parsed is None:
+            if parsed is None or parsed.year < MIN_COLLECTION_YEAR:
                 invalid_dates += 1
             else:
                 collection[parsed.strftime("%Y-%m")].add(sid)

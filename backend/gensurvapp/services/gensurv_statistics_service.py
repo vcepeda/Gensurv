@@ -16,6 +16,11 @@ DISTRIBUTION_FIELDS = (
     "sequencing type", "library preparation kit", "sequencing platform",
 )
 
+# A single mistyped collection date (e.g. "1932" instead of "2023") would otherwise
+# make _calendar_months() span the gap back to that year, drowning the real data in
+# decades of empty months. Treat anything older than this as a bad entry instead.
+MIN_COLLECTION_YEAR = 2019
+
 
 def _calendar_months(counts):
     if not counts:
@@ -92,7 +97,7 @@ def build_gensurv_statistics():
                     parsed = pd.to_datetime(value, format=date_format, errors="coerce")
                     if not pd.isna(parsed):
                         break
-                if pd.isna(parsed):
+                if pd.isna(parsed) or parsed.year < MIN_COLLECTION_YEAR:
                     invalid_dates += 1
                 else:
                     collection_months[parsed.strftime("%Y-%m")].add(sid)
