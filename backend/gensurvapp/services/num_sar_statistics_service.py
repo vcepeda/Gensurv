@@ -11,6 +11,7 @@ def build_num_sar_statistics():
     submissions = Submission.objects.filter(submission_type="num-sar_norovirus").prefetch_related("files", "analysis_results")
     taxonomy, _ = _load_ncbi_taxonomy_lookup()
     distributions = {key: Counter() for key in ("species", "subtype", "platform")}
+    platform_labels = {}  # casefolded platform -> display label actually seen (e.g. "ILLUMINA" and "Illumina" are the same platform)
     collection = defaultdict(set)
     sample_ids = set()
     statuses = Counter({key: 0 for key in ("pending", "running", "completed", "failed", "other")})
@@ -43,7 +44,9 @@ def build_num_sar_statistics():
             distributions["species"][taxonomy.get(species, species)] += 1
             distributions["subtype"][_normalize_text(row.get("subtype")) or "Unknown"] += 1
             platform = _normalize_text(row.get("sequencing_platform")) or _normalize_text(row.get("sequencing platform")) or "Unknown"
-            distributions["platform"][platform] += 1
+            platform_key = platform.casefold()
+            platform_labels.setdefault(platform_key, platform)
+            distributions["platform"][platform_key] += 1
             value = _normalize_text(row.get("date_of_sampling"))
             if not value:
                 missing_dates += 1
@@ -67,6 +70,12 @@ def build_num_sar_statistics():
         "collection_months": [{"month": month, "samples": len(collection[month])} for month in _calendar_months(collection)],
         "missing_collection_dates": missing_dates,
         "invalid_collection_dates": invalid_dates,
-        "distributions": {key: [{"label": label, "count": count} for label, count in counts.most_common()] for key, counts in distributions.items()},
+        "distributions": {
+            key: [
+                {"label": platform_labels[label] if key == "platform" else label, "count": count}
+                for label, count in counts.most_common()
+            ]
+            for key, counts in distributions.items()
+        },
         "analysis_status_counts": dict(statuses),
     }
