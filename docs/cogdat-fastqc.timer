@@ -1,0 +1,14 @@
+# Schedules cogdat-fastqc.service - see that file for install steps.
+# Runs every 30 minutes; new COGDAT uploads normally arrive in occasional
+# batches, not continuously, so this doesn't need to be tighter than that.
+
+[Unit]
+Description=Periodically queue FastQC for new COGDAT uploads
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

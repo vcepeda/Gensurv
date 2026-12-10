@@ -1,0 +1,27 @@
+# Runs queue_cogdat_fastqc --apply once, picking up any new COGDAT fastq
+# uploads with no FastQC result yet and submitting them as a Slurm array job.
+# Install alongside cogdat-fastqc.timer (that's what actually schedules it -
+# this unit is Type=oneshot and does nothing on its own).
+#
+# Install:
+#   sudo cp docs/cogdat-fastqc.service docs/cogdat-fastqc.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now cogdat-fastqc.timer
+#
+# Check it's working:
+#   systemctl list-timers cogdat-fastqc.timer
+#   journalctl -u cogdat-fastqc.service -n 50
+#
+# --concurrency 20 matches the level validated in the Dec 2026 stress test
+# (load peaked ~8-12, zero measurable site impact) and used for the real
+# 1541-file backlog run. Raise it only after re-validating the same way.
+
+[Unit]
+Description=Queue FastQC for any new COGDAT uploads
+After=network.target
+
+[Service]
+Type=oneshot
+User=ahcepev1
+WorkingDirectory=/mnt/storage/ahcepev1/backups/Gensurv/backend
+ExecStart=/home/ahcepev1/.local/share/mamba/envs/gensurv/bin/python manage.py queue_cogdat_fastqc --concurrency 20 --apply
