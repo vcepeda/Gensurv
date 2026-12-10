@@ -50,25 +50,13 @@
               <td>{{ sample.lineage || "—" }}</td>
               <td>{{ sample.variant || "—" }}</td>
               <td class="cogdat-fastqc">
-                <span
-                  v-if="sample.fastqc.status === 'finished'"
-                  class="badge rounded-pill"
-                  :class="fastqcBadgeClass(sample.fastqc)"
-                  :title="`${sample.fastqc.modules_pass} pass / ${sample.fastqc.modules_warn} warn / ${sample.fastqc.modules_fail} fail modules (long-read data routinely fails FastQC's per-base-quality/content checks - that alone isn't a red flag), ${sample.fastqc.total_sequences} reads, ${sample.fastqc.percent_gc}% GC, mean length ${sample.fastqc.mean_length}bp`"
-                >{{ sample.fastqc.modules_pass }}/{{ sample.fastqc.modules_pass + sample.fastqc.modules_warn + sample.fastqc.modules_fail }} pass</span>
                 <a
                   v-if="sample.fastqc.report_url"
                   :href="sample.fastqc.report_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="ms-1 small"
-                >report</a>
-                <span
-                  v-else-if="sample.fastqc.status === 'error'"
-                  class="badge rounded-pill text-bg-danger"
-                  :title="sample.fastqc.error_message || 'FastQC failed on this read file.'"
-                >Error</span>
-                <span v-else class="text-muted small">{{ sample.fastqc.status === 'processing' ? 'Running…' : 'Pending' }}</span>
+                >QC report</a>
+                <span v-else class="text-muted small">Unavailable</span>
               </td>
               <td class="cogdat-external">
                 <template v-if="sample.ena_accessions.length">
@@ -329,19 +317,6 @@ const submissionId = computed(() => Number(route.params.submissionId));
 const submissionType = ref("");
 const isCogdat = computed(() => submissionType.value === "cogdat");
 const copyStatus = ref("");
-
-// Colored by how many of FastQC's 10 modules actually failed, not just
-// whether any did - long-read (ONT/Nanopore) data routinely fails FastQC's
-// per-base-quality/content/GC checks regardless of real quality (they're
-// tuned for short Illumina reads), so "overall: fail" on its own made every
-// COGDAT sample look broken. A minority of failing modules reads as a
-// caution, not an alarm.
-function fastqcBadgeClass(fastqc) {
-  const total = fastqc.modules_pass + fastqc.modules_warn + fastqc.modules_fail;
-  if (!total || fastqc.modules_fail === 0 && fastqc.modules_warn === 0) return "text-bg-success";
-  if (fastqc.modules_fail / total > 0.5) return "text-bg-danger";
-  return "text-bg-warning";
-}
 
 async function copyGisaid(sample) {
   try {
