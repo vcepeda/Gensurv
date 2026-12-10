@@ -163,9 +163,13 @@ function hasCompletedStatus(row) {
 function statusLabel(row) {
   const statuses = sampleStatuses(row);
   if (statuses.length === 0) return "Pending";
-  const finishedCount = statuses.filter((s) => s === "finished" || s === "completed").length;
-  if (finishedCount === statuses.length) return "Completed";
-  if (finishedCount > 0) return "In Progress";
+  // "error" is a terminal outcome too (e.g. a corrupted upload FastQC/Bactopia
+  // couldn't process) - without counting it here, a submission where every
+  // sample has finished or errored out (nothing left running) would show
+  // "In Progress" forever instead of "Completed".
+  const terminalCount = statuses.filter((s) => s === "finished" || s === "completed" || s === "error").length;
+  if (terminalCount === statuses.length) return "Completed";
+  if (terminalCount > 0) return "In Progress";
   return "Pending";
 }
 

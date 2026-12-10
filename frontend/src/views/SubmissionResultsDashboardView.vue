@@ -53,9 +53,9 @@
                 <span
                   v-if="sample.fastqc.status === 'finished'"
                   class="badge rounded-pill"
-                  :class="fastqcBadgeClass(sample.fastqc.overall)"
-                  :title="`${sample.fastqc.modules_pass} pass / ${sample.fastqc.modules_warn} warn / ${sample.fastqc.modules_fail} fail modules, ${sample.fastqc.total_sequences} reads, ${sample.fastqc.percent_gc}% GC, mean length ${sample.fastqc.mean_length}bp`"
-                >{{ fastqcLabel(sample.fastqc.overall) }}</span>
+                  :class="fastqcBadgeClass(sample.fastqc)"
+                  :title="`${sample.fastqc.modules_pass} pass / ${sample.fastqc.modules_warn} warn / ${sample.fastqc.modules_fail} fail modules (long-read data routinely fails FastQC's per-base-quality/content checks - that alone isn't a red flag), ${sample.fastqc.total_sequences} reads, ${sample.fastqc.percent_gc}% GC, mean length ${sample.fastqc.mean_length}bp`"
+                >{{ sample.fastqc.modules_pass }}/{{ sample.fastqc.modules_pass + sample.fastqc.modules_warn + sample.fastqc.modules_fail }} pass</span>
                 <a
                   v-if="sample.fastqc.report_url"
                   :href="sample.fastqc.report_url"
@@ -330,16 +330,17 @@ const submissionType = ref("");
 const isCogdat = computed(() => submissionType.value === "cogdat");
 const copyStatus = ref("");
 
-function fastqcBadgeClass(overall) {
-  return {
-    pass: "text-bg-success",
-    warn: "text-bg-warning",
-    fail: "text-bg-danger",
-  }[overall] || "text-bg-secondary";
-}
-
-function fastqcLabel(overall) {
-  return { pass: "Pass", warn: "Warn", fail: "Fail" }[overall] || "Unknown";
+// Colored by how many of FastQC's 10 modules actually failed, not just
+// whether any did - long-read (ONT/Nanopore) data routinely fails FastQC's
+// per-base-quality/content/GC checks regardless of real quality (they're
+// tuned for short Illumina reads), so "overall: fail" on its own made every
+// COGDAT sample look broken. A minority of failing modules reads as a
+// caution, not an alarm.
+function fastqcBadgeClass(fastqc) {
+  const total = fastqc.modules_pass + fastqc.modules_warn + fastqc.modules_fail;
+  if (!total || fastqc.modules_fail === 0 && fastqc.modules_warn === 0) return "text-bg-success";
+  if (fastqc.modules_fail / total > 0.5) return "text-bg-danger";
+  return "text-bg-warning";
 }
 
 async function copyGisaid(sample) {
