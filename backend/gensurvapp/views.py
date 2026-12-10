@@ -1067,11 +1067,16 @@ class SubmissionResultsDashboardAPIView(APIView):
         if submission.submission_type == "cogdat":
             import re
             from gensurvapp.services.cogdat_variant_service import variant_for_lineage
+            from gensurvapp.services.cogdat_fastqc_service import fastqc_summary_for_sample
             uploaded_ids = submission.files.filter(file_type="fastq").exclude(
                 sample_id=""
             ).values_list("sample_id", flat=True).distinct()
             sample_ids = sorted(set(sample_ids).union(uploaded_ids))
             roster = CogdatSampleId.objects.in_bulk(sample_ids, field_name="sample_id")
+            analysis_by_sample = {
+                row.sample_id: row
+                for row in AnalysisResult.objects.filter(submission=submission)
+            }
 
             # COGDAT fastq uploads are named by ENA run accession (e.g.
             # "ERR11500644.fastq.gz"), not by the roster's own sample_id
@@ -1089,12 +1094,27 @@ class SubmissionResultsDashboardAPIView(APIView):
                     match = re.search(r"(?:ERR|ERS|ERX)[0-9]+", sample_id)
                     if match:
                         record = accession_index.get(match.group(0))
+
+                analysis = analysis_by_sample.get(sample_id)
+                fastqc = {"status": analysis.status if analysis else "pending"}
+                if analysis and analysis.status == "finished":
+                    qc = fastqc_summary_for_sample(analysis.result_directory, sample_id)
+                    if qc:
+                        qc["report_url"] = (
+                            request.build_absolute_uri(qc["report_url"])
+                            if qc.get("report_url") else None
+                        )
+                        fastqc.update(qc)
+                elif analysis and analysis.status == "error":
+                    fastqc["error_message"] = analysis.error_message
+
                 samples.append({
                     "sample_number": number,
                     "lineage": record.pangolin_recent if record else "",
                     "variant": variant_for_lineage(record.pangolin_recent) if record else "",
                     "ena_accessions": record.ena_accessions if record else [],
                     "gisaid_id": record.gisaid_id if record else "",
+                    "fastqc": fastqc,
                 })
             return Response({
                 "submission_id": submission.id,
