@@ -6,6 +6,7 @@ from django.db import transaction
 
 from gensurvapp.models import Submission, UploadedFile, AnalysisResult
 from gensurvapp.services.statistics_snapshot_service import schedule_statistics_refresh
+from gensurvapp.services.bactopia_assembly_trigger_service import schedule_bactopia_assembly
 from gensurvapp.utils import validate_and_save_csv, generate_cleaned_file
 from gensurvapp.constants import METADATA_COLUMNS, ESSENTIAL_METADATA_COLUMNS, ANTIBIOTICS_COLUMNS
 
@@ -562,6 +563,9 @@ def handle_single_upload(*, user, metadata_file, uploaded_antibiotics_file, fast
     except Exception as exc:
         logger.warning(f"Global statistics recompute failed after single upload: {exc}")
 
+    if submission.submit_to_pipeline:
+        schedule_bactopia_assembly(submission.pk)
+
     return {
         "submission_id": submission.id,
         "resubmission_allowed": submission.resubmission_allowed,
@@ -903,6 +907,9 @@ def handle_bulk_upload(*, user, metadata_file, antibiotics_files, fastq_files, s
         schedule_statistics_refresh(submission.pk)
     except Exception as exc:
         logger.warning(f"Global statistics recompute failed after bulk upload: {exc}")
+
+    if submission.submit_to_pipeline:
+        schedule_bactopia_assembly(submission.pk)
 
     return {
         "submission_id": submission.id,
