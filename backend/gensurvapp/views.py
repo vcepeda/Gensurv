@@ -55,7 +55,10 @@ from gensurvapp.utils import (
     compare_metadata_with_uploaded_files,
     METADATA_COLUMNS,
     ESSENTIAL_METADATA_COLUMNS,
+    _load_ncbi_taxonomy_lookup,
+    _load_snomed_organism_lookup,
 )
+from gensurvapp.services.gensurv_statistics_service import _resolve_species
 import os
 
 logger = logging.getLogger(__name__)
@@ -1025,6 +1028,9 @@ def _sample_metadata_lookup(submission) -> dict:
     if df is None or "sample identifier" not in df.columns:
         return {}
 
+    taxonomy, _ = _load_ncbi_taxonomy_lookup()
+    snomed, _ = _load_snomed_organism_lookup()
+
     def platform_for_row(row):
         # Prefer an explicit platform column, but it's often left blank even
         # when it exists - fall back to whichever platform-specific file
@@ -1045,8 +1051,11 @@ def _sample_metadata_lookup(submission) -> dict:
         sample_id = _normalize_text(row.get("sample identifier"))
         if not sample_id:
             continue
+        species = _normalize_text(row.get("isolate species"))
+        if species:
+            species = _resolve_species(species, taxonomy, snomed)
         lookup[sample_id] = {
-            "species": _normalize_text(row.get("isolate species")),
+            "species": species,
             "platform": platform_for_row(row),
         }
     return lookup
