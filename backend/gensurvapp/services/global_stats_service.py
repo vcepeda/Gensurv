@@ -143,9 +143,10 @@ def recompute_global_statistics():
         if metadata_df is None:
             continue
 
-        sample_columns = ["sample identifier"]
         if submission.submission_type == "num-sar_norovirus":
-            sample_columns.append("lab_sequence_id")
+            sample_columns = ["lab_sequence_id", "sample identifier"]
+        else:
+            sample_columns = ["sample identifier"]
         available_columns = [column for column in sample_columns if column in metadata_df.columns]
         if available_columns:
             for values in metadata_df[available_columns].itertuples(index=False, name=None):

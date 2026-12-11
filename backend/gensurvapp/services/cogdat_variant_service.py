@@ -33,7 +33,7 @@ def variant_for_lineage(lineage, visited=frozenset()):
     visited = visited | {lineage}
     if isinstance(parent, list):
         # A recombinant receives a family name only when all parents agree.
-        names = {variant_for_lineage(value, visited) for value in parent}
+        names = {variant_for_lineage(value.rstrip("*"), visited) for value in parent}
         return names.pop() if len(names) == 1 else ""
     if parent:
         expanded = parent + ("." + suffix if suffix else "")
