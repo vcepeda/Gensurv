@@ -65,6 +65,20 @@ def _parse_basic_statistics(data_text: str) -> dict:
     }
 
 
+def fastqc_report_url(result_directory: str, sample_id: str) -> str | None:
+    """
+    Media-relative URL to the FastQC HTML report for one sample, or None if
+    it doesn't exist. The results dashboard just links out to this report
+    rather than rendering a verdict in-page (FastQC's pass/warn/fail modules
+    are tuned for short Illumina reads and are misleading for COGDAT's
+    long-read data - see fastqc_summary_for_sample's module categorization
+    if that ever needs to be shown again).
+    """
+    base = _fastqc_base_name(sample_id)
+    html_path = Path(result_directory) / f"{base}_fastqc.html"
+    return _media_relative_url(html_path) if html_path.exists() else None
+
+
 def fastqc_summary_for_sample(result_directory: str, sample_id: str) -> dict | None:
     """
     Parses the {base}_fastqc.zip FastQC wrote for this sample into a small

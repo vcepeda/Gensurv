@@ -1067,7 +1067,7 @@ class SubmissionResultsDashboardAPIView(APIView):
         if submission.submission_type == "cogdat":
             import re
             from gensurvapp.services.cogdat_variant_service import variant_for_lineage
-            from gensurvapp.services.cogdat_fastqc_service import fastqc_summary_for_sample
+            from gensurvapp.services.cogdat_fastqc_service import fastqc_report_url
             uploaded_ids = submission.files.filter(file_type="fastq").exclude(
                 sample_id=""
             ).values_list("sample_id", flat=True).distinct()
@@ -1096,17 +1096,11 @@ class SubmissionResultsDashboardAPIView(APIView):
                         record = accession_index.get(match.group(0))
 
                 analysis = analysis_by_sample.get(sample_id)
-                fastqc = {"status": analysis.status if analysis else "pending"}
+                report_url = None
                 if analysis and analysis.status == "finished":
-                    qc = fastqc_summary_for_sample(analysis.result_directory, sample_id)
-                    if qc:
-                        qc["report_url"] = (
-                            request.build_absolute_uri(qc["report_url"])
-                            if qc.get("report_url") else None
-                        )
-                        fastqc.update(qc)
-                elif analysis and analysis.status == "error":
-                    fastqc["error_message"] = analysis.error_message
+                    relative_url = fastqc_report_url(analysis.result_directory, sample_id)
+                    if relative_url:
+                        report_url = request.build_absolute_uri(relative_url)
 
                 samples.append({
                     "sample_number": number,
@@ -1114,7 +1108,7 @@ class SubmissionResultsDashboardAPIView(APIView):
                     "variant": variant_for_lineage(record.pangolin_recent) if record else "",
                     "ena_accessions": record.ena_accessions if record else [],
                     "gisaid_id": record.gisaid_id if record else "",
-                    "fastqc": fastqc,
+                    "fastqc": {"report_url": report_url},
                 })
             return Response({
                 "submission_id": submission.id,

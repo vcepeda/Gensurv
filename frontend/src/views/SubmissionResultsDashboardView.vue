@@ -50,25 +50,13 @@
               <td>{{ sample.lineage || "—" }}</td>
               <td>{{ sample.variant || "—" }}</td>
               <td class="cogdat-fastqc">
-                <span
-                  v-if="sample.fastqc.status === 'finished'"
-                  class="badge rounded-pill"
-                  :class="fastqcBadgeClass(sample.fastqc.overall)"
-                  :title="`${sample.fastqc.modules_pass} pass / ${sample.fastqc.modules_warn} warn / ${sample.fastqc.modules_fail} fail modules, ${sample.fastqc.total_sequences} reads, ${sample.fastqc.percent_gc}% GC, mean length ${sample.fastqc.mean_length}bp`"
-                >{{ fastqcLabel(sample.fastqc.overall) }}</span>
                 <a
                   v-if="sample.fastqc.report_url"
                   :href="sample.fastqc.report_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="ms-1 small"
-                >report</a>
-                <span
-                  v-else-if="sample.fastqc.status === 'error'"
-                  class="badge rounded-pill text-bg-danger"
-                  :title="sample.fastqc.error_message || 'FastQC failed on this read file.'"
-                >Error</span>
-                <span v-else class="text-muted small">{{ sample.fastqc.status === 'processing' ? 'Running…' : 'Pending' }}</span>
+                >QC report</a>
+                <span v-else class="text-muted small">Unavailable</span>
               </td>
               <td class="cogdat-external">
                 <template v-if="sample.ena_accessions.length">
@@ -329,18 +317,6 @@ const submissionId = computed(() => Number(route.params.submissionId));
 const submissionType = ref("");
 const isCogdat = computed(() => submissionType.value === "cogdat");
 const copyStatus = ref("");
-
-function fastqcBadgeClass(overall) {
-  return {
-    pass: "text-bg-success",
-    warn: "text-bg-warning",
-    fail: "text-bg-danger",
-  }[overall] || "text-bg-secondary";
-}
-
-function fastqcLabel(overall) {
-  return { pass: "Pass", warn: "Warn", fail: "Fail" }[overall] || "Unknown";
-}
 
 async function copyGisaid(sample) {
   try {
