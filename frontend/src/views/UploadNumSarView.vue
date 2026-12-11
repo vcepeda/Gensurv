@@ -285,7 +285,7 @@ function cancelBulk() {
 const single = reactive({
   metadata: null,
   fastq: [],
-  submit_to_pipeline: false,
+  submit_to_pipeline: true,
   loading: false,
   stage: "",
   progress: 0,
@@ -301,7 +301,7 @@ const single = reactive({
 const bulk = reactive({
   metadata: null,
   fastq: [],
-  submit_to_pipeline: false,
+  submit_to_pipeline: true,
   loading: false,
   stage: "",
   progress: 0,
@@ -426,7 +426,7 @@ async function submitSingle() {
     };
 
     // Clear file inputs and data after successful upload
-    single.submit_to_pipeline = false;
+    single.submit_to_pipeline = true;
     single.metadata = null;
     single.fastq = [];
     if (singleMetadataInput.value) singleMetadataInput.value.value = "";
@@ -516,7 +516,7 @@ async function submitBulk() {
     };
 
     // Clear file inputs and data after successful upload
-    bulk.submit_to_pipeline = false;
+    bulk.submit_to_pipeline = true;
     bulk.metadata = null;
     bulk.fastq = [];
     if (bulkMetadataInput.value) bulkMetadataInput.value.value = "";

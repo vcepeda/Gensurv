@@ -298,7 +298,7 @@ const single = reactive({
   metadata: null,
   antibiotics: null,
   fastq: [],
-  submit_to_pipeline: false,
+  submit_to_pipeline: true,
   loading: false,
   stage: "",
   progress: 0,
@@ -315,7 +315,7 @@ const bulk = reactive({
   metadata: null,
   antibiotics: [],
   fastq: [],
-  submit_to_pipeline: false,
+  submit_to_pipeline: true,
   loading: false,
   stage: "",
   progress: 0,
@@ -443,7 +443,7 @@ async function submitSingle() {
     };
 
     // Clear file inputs and data after successful upload
-    single.submit_to_pipeline = false;
+    single.submit_to_pipeline = true;
     single.metadata = null;
     single.antibiotics = null;
     single.fastq = [];
@@ -536,7 +536,7 @@ async function submitBulk() {
     };
 
     // Clear file inputs and data after successful upload
-    bulk.submit_to_pipeline = false;
+    bulk.submit_to_pipeline = true;
     bulk.metadata = null;
     bulk.antibiotics = [];
     bulk.fastq = [];

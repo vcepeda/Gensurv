@@ -35,14 +35,10 @@
       </div>
       <section v-if="isGensurv" class="card mb-4">
         <h2 class="card-header h5">Susceptibility by antibiotic and species</h2>
-        <div class="card-body table-responsive">
-          <table class="table">
-            <thead><tr><th>Antibiotic</th><th>Species</th><th>Susceptible</th><th>Intermediate</th><th>Resistant</th><th>Unknown</th></tr></thead>
-            <tbody><tr v-for="(row, index) in data.susceptibility" :key="index">
-              <td>{{ row.antibiotic }}</td><td>{{ row.species }}</td><td>{{ row.S }}</td><td>{{ row.I }}</td><td>{{ row.R }}</td><td>{{ row.Unknown }}</td>
-            </tr></tbody>
-          </table>
-          <p v-if="!data.susceptibility.length" class="text-muted">No linked antibiotic results available.</p>
+        <p class="px-3 pt-2 mb-0 text-muted small">% resistant of isolates tested (S+I+R; unknown excluded) &middot; hover a cell for counts</p>
+        <div class="card-body">
+          <p v-if="!data.susceptibility.length" class="text-muted mb-0">No linked antibiotic results available.</p>
+          <div v-else :ref="el => setChartElement('antibiogram', el)" class="statistics-chart"></div>
         </div>
       </section>
     </template>
@@ -83,6 +79,48 @@ const labels = computed(() => isGensurv.value
 function bar(x, y, name) {
   return { type: "bar", x, y, name, marker: { color: name === "Samples" ? "#485156" : "#42d1b8" } };
 }
+// Sequential blue ramp (dataviz skill reference palette, steps 100-700), for the %-resistant heatmap.
+const RESISTANCE_COLORSCALE = [
+  [0, "#cce3fd"], [1 / 12, "#b6d5f8"], [2 / 12, "#9dc8f7"], [3 / 12, "#84b9f3"],
+  [4 / 12, "#6aabf1"], [5 / 12, "#519ced"], [6 / 12, "#338ced"], [7 / 12, "#257de0"],
+  [8 / 12, "#2370cd"], [9 / 12, "#1b64be"], [10 / 12, "#1757ac"], [11 / 12, "#0f4a96"], [1, "#0e3d7e"],
+];
+const antibiogram = computed(() => {
+  const rows = isGensurv.value ? data.value?.susceptibility : null;
+  if (!rows || !rows.length) return null;
+  const speciesTotal = new Map();
+  const antibioticTotal = new Map();
+  const bySpeciesDrug = new Map();
+  for (const row of rows) {
+    const tested = row.S + row.I + row.R;
+    speciesTotal.set(row.species, (speciesTotal.get(row.species) || 0) + tested);
+    antibioticTotal.set(row.antibiotic, (antibioticTotal.get(row.antibiotic) || 0) + tested);
+    bySpeciesDrug.set(`${row.species}\u0000${row.antibiotic}`, row);
+  }
+  const species = [...speciesTotal.keys()].sort((a, b) => speciesTotal.get(b) - speciesTotal.get(a));
+  const antibiotics = [...antibioticTotal.keys()].sort((a, b) => antibioticTotal.get(b) - antibioticTotal.get(a));
+  const z = [];
+  const text = [];
+  for (const sp of species) {
+    const zRow = [];
+    const textRow = [];
+    for (const ab of antibiotics) {
+      const row = bySpeciesDrug.get(`${sp}\u0000${ab}`);
+      const tested = row ? row.S + row.I + row.R : 0;
+      if (!tested) {
+        zRow.push(null);
+        textRow.push(`${sp} × ${ab}<br>Not tested`);
+      } else {
+        const pct = (row.R / tested) * 100;
+        zRow.push(pct);
+        textRow.push(`${sp} × ${ab}<br>${pct.toFixed(0)}% resistant (n=${tested})<br>S ${row.S} · I ${row.I} · R ${row.R}${row.Unknown ? ` · Unknown ${row.Unknown}` : ""}`);
+      }
+    }
+    z.push(zRow);
+    text.push(textRow);
+  }
+  return { species, antibiotics, z, text };
+});
 const charts = computed(() => {
   if (!data.value) return [];
   const stats = data.value;
@@ -113,6 +151,29 @@ async function render() {
       xaxis: { type: "category", automargin: true },
       yaxis: { rangemode: "tozero", tickformat: ",d", title: { text: "Count" } },
       legend: { orientation: "h", y: 1.15 },
+    }, { responsive: true, displayModeBar: false });
+  }
+  const heat = antibiogram.value;
+  const heatElement = elements.get("antibiogram");
+  if (heat && heatElement) {
+    observer?.observe(heatElement);
+    await Plotly.react(heatElement, [{
+      type: "heatmap",
+      x: heat.antibiotics,
+      y: heat.species,
+      z: heat.z,
+      text: heat.text,
+      hoverinfo: "text",
+      colorscale: RESISTANCE_COLORSCALE,
+      zmin: 0, zmax: 100,
+      xgap: 2, ygap: 2,
+      hoverongaps: false,
+      colorbar: { title: { text: "% R" }, ticksuffix: "%" },
+    }], {
+      margin: { t: 15, r: 15, b: 90, l: 130 },
+      xaxis: { type: "category", automargin: true, tickangle: -45 },
+      yaxis: { type: "category", automargin: true, autorange: "reversed" },
+      height: Math.max(360, heat.species.length * 28 + 100),
     }, { responsive: true, displayModeBar: false });
   }
 }
