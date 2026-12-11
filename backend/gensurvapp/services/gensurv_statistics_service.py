@@ -8,7 +8,7 @@ from gensurvapp.constants import METADATA_COLUMNS
 from gensurvapp.models import Submission
 from gensurvapp.services.bactopia_report_service import load_bactopia_report
 from gensurvapp.services.global_stats_service import _get_submission_metadata_df, _normalize_text, _read_uploaded_file_df
-from gensurvapp.utils import _load_ncbi_taxonomy_lookup
+from gensurvapp.utils import _load_ncbi_taxonomy_lookup, _load_snomed_organism_lookup
 
 
 DISTRIBUTION_FIELDS = (
@@ -20,6 +20,12 @@ DISTRIBUTION_FIELDS = (
 # make _calendar_months() span the gap back to that year, drowning the real data in
 # decades of empty months. Treat anything older than this as a bad entry instead.
 MIN_COLLECTION_YEAR = 2019
+
+
+def _resolve_species(value, taxonomy, snomed):
+    # Isolate species is submitted as a code (NCBI taxid or SNOMED CT organism code),
+    # not free text, so it must be translated to a display name via one of the two lookups.
+    return taxonomy.get(value) or snomed.get(value) or value
 
 
 def _calendar_months(counts):
@@ -36,6 +42,7 @@ def _calendar_months(counts):
 def build_gensurv_statistics():
     submissions = Submission.objects.filter(submission_type__in=["gensurv", "bacteria"]).prefetch_related("files", "analysis_results")
     taxonomy, _ = _load_ncbi_taxonomy_lookup()
+    snomed, _ = _load_snomed_organism_lookup()
     distributions = {field: Counter() for field in DISTRIBUTION_FIELDS}
     uploads = Counter()
     collection_months = defaultdict(set)
@@ -83,7 +90,7 @@ def build_gensurv_statistics():
             for field in DISTRIBUTION_FIELDS:
                 value = _normalize_text(row.get(field)) or "Unknown"
                 if field == "isolate species":
-                    value = taxonomy.get(value, value)
+                    value = _resolve_species(value, taxonomy, snomed)
                 distributions[field][value] += 1
             location = tuple(_normalize_text(row.get(field)) or "Unknown" for field in ("country", "state", "city"))
             geography[location] += 1
@@ -119,7 +126,7 @@ def build_gensurv_statistics():
                 unreadable_antibiotics += 1
                 continue
             species = _normalize_text(rows.get(sid, {}).get("isolate species")) or "Unknown"
-            species = taxonomy.get(species, species)
+            species = _resolve_species(species, taxonomy, snomed)
             for result in frame.to_dict("records"):
                 drug = _normalize_text(result.get("tested antibiotic"))
                 if not drug:

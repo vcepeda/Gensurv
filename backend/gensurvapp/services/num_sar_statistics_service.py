@@ -2,14 +2,15 @@ from collections import Counter, defaultdict
 from datetime import datetime
 
 from gensurvapp.models import Submission
-from gensurvapp.services.gensurv_statistics_service import MIN_COLLECTION_YEAR, _calendar_months
+from gensurvapp.services.gensurv_statistics_service import MIN_COLLECTION_YEAR, _calendar_months, _resolve_species
 from gensurvapp.services.global_stats_service import _get_submission_metadata_df, _normalize_text
-from gensurvapp.utils import _load_ncbi_taxonomy_lookup
+from gensurvapp.utils import _load_ncbi_taxonomy_lookup, _load_snomed_organism_lookup
 
 
 def build_num_sar_statistics():
     submissions = Submission.objects.filter(submission_type="num-sar_norovirus").prefetch_related("files", "analysis_results")
     taxonomy, _ = _load_ncbi_taxonomy_lookup()
+    snomed, _ = _load_snomed_organism_lookup()
     distributions = {key: Counter() for key in ("species", "subtype", "platform")}
     platform_labels = {}  # casefolded platform -> display label actually seen (e.g. "ILLUMINA" and "Illumina" are the same platform)
     collection = defaultdict(set)
@@ -41,7 +42,7 @@ def build_num_sar_statistics():
         for sid, row in rows.items():
             metadata_rows += 1
             species = _normalize_text(row.get("species")) or _normalize_text(row.get("species_code")) or "Unknown"
-            distributions["species"][taxonomy.get(species, species)] += 1
+            distributions["species"][_resolve_species(species, taxonomy, snomed)] += 1
             distributions["subtype"][_normalize_text(row.get("subtype")) or "Unknown"] += 1
             platform = _normalize_text(row.get("sequencing_platform")) or _normalize_text(row.get("sequencing platform")) or "Unknown"
             platform_key = platform.casefold()
