@@ -75,7 +75,7 @@ const statusGroups = computed(() => data.value && isGensurv.value ? [
 ] : []);
 const labels = computed(() => isGensurv.value
   ? { "isolate species": "Species distribution" }
-  : { species: "Species distribution", subtype: "Subtype distribution", platform: "Sequencing platforms" });
+  : { platform: "Sequencing platforms" });
 function bar(x, y, name) {
   return { type: "bar", x, y, name, marker: { color: name === "Samples" ? "#485156" : "#42d1b8" } };
 }

@@ -29,17 +29,18 @@
     </div>
 
     <div v-if="error" class="alert alert-danger">{{ error }}</div>
-    <div v-else-if="loading" class="text-muted">Loading…</div>
+    <ResultsLoadingBar v-else-if="loading" />
 
     <section v-else-if="isCogdat" class="card shadow-sm overflow-hidden cogdat-card">
       <h2 class="card-header h6 py-3 mb-0">Samples in submission #{{ submissionId }}</h2>
       <div class="table-responsive">
         <table class="table align-middle mb-0 cogdat-results">
+          <caption class="caption-top px-3 small text-muted">Pango lineage identifies the specific lineage or sublineage. Variant family shows its broader group, so different Omicron sublineages share the same family name.</caption>
           <thead>
             <tr>
               <th scope="col" class="cogdat-number">#</th>
-              <th scope="col" class="cogdat-lineage">Lineage</th>
-              <th scope="col">Variant</th>
+              <th scope="col" class="cogdat-lineage">Pango lineage</th>
+              <th scope="col">Variant family</th>
               <th scope="col">Read QC</th>
               <th scope="col" class="cogdat-external-heading">External IDs</th>
             </tr>
@@ -48,7 +49,7 @@
             <tr v-for="sample in samples" :key="sample.sample_number">
               <td>{{ sample.sample_number }}</td>
               <td>{{ sample.lineage || "—" }}</td>
-              <td>{{ sample.variant || "—" }}</td>
+              <td>{{ sample.variant ? (sample.lineage ? `${sample.variant} (${sample.lineage})` : sample.variant) : "—" }}</td>
               <td class="cogdat-fastqc">
                 <a
                   v-if="sample.fastqc.report_url"
@@ -220,7 +221,7 @@
             <tr v-if="isSampleExpanded(sample.sample_id)" class="analysis-detail-row">
               <td :colspan="stageOrder.length + 7">
                 <div class="analysis-panel">
-                  <div v-if="analysisState[sample.sample_id]?.loading" class="text-muted py-2">Loading analyses…</div>
+                  <ResultsLoadingBar v-if="analysisState[sample.sample_id]?.loading" label="Loading analyses…" />
                   <div v-else-if="analysisState[sample.sample_id]?.error" class="alert alert-danger mb-0">
                     {{ analysisState[sample.sample_id].error }}
                   </div>
@@ -279,6 +280,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import apiClient from "@/api/client";
+import ResultsLoadingBar from "@/components/ResultsLoadingBar.vue";
 
 const STAGE_LABELS = {
   gather: "Gather",
