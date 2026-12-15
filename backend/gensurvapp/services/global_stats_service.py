@@ -1,12 +1,16 @@
 import math
 import os
+import re
 from collections import Counter
 
 import pandas as pd
 from django.db import transaction
 
-from gensurvapp.models import GlobalStatistics, Submission, UploadedFile, AnalysisResult
+from gensurvapp.models import CogdatSampleId, GlobalStatistics, Submission, UploadedFile, AnalysisResult
 from gensurvapp.services.bactopia_report_service import load_bactopia_report
+
+
+COGDAT_ACCESSION_RE = re.compile(r"(?:ERR|ERS|ERX)[0-9]+")
 
 
 METADATA_FILE_TYPES = ("metadata_cleaned", "metadata_raw")
@@ -90,7 +94,7 @@ def recompute_global_statistics():
 
     snapshot, _ = StatisticsSnapshot.objects.get_or_create(singleton_key=1)
     snapshot = StatisticsSnapshot.objects.select_for_update().get(pk=snapshot.pk)
-    submissions = list(Submission.objects.all().order_by("id"))
+    submissions = list(Submission.objects.filter(is_ring_trial=False).order_by("id"))
 
     platform_counts = {
         "illumina_r1_only": 0,
@@ -107,6 +111,17 @@ def recompute_global_statistics():
     mic_values = []
     location_counter = Counter()
     global_sample_ids = set()
+    # COGDAT fastq uploads are named by ENA run accession (e.g.
+    # "ERR11500644.fastq.gz"), not by a sample identifier - a single sample
+    # can have multiple accessions (paired-end runs, resequencing), so adding
+    # the raw filename here would count each file as its own "sample" and
+    # badly overcount. Resolve to the roster's real sample_id first, same
+    # fallback match as SubmissionResultsDashboardAPIView.
+    cogdat_accession_index = {}
+    for record in CogdatSampleId.objects.exclude(ena_accessions=[]):
+        for accession in record.ena_accessions:
+            cogdat_accession_index[accession] = record.sample_id
+
     cogdat_file_ids = (
         UploadedFile.objects.filter(submission__submission_type="cogdat", file_type="fastq")
         .exclude(sample_id="")
@@ -115,8 +130,11 @@ def recompute_global_statistics():
     )
     for sample_id in cogdat_file_ids.iterator():
         normalized = _normalize_text(sample_id)
-        if normalized:
-            global_sample_ids.add(normalized.lower())
+        if not normalized:
+            continue
+        match = COGDAT_ACCESSION_RE.search(normalized)
+        resolved = cogdat_accession_index.get(match.group(0)) if match else None
+        global_sample_ids.add((resolved or normalized).lower())
     global_isolate_species = set()
 
     total_metadata_rows = 0
@@ -213,6 +231,7 @@ def _compute_qc_rank_counts():
 
     finished_sample_ids = (
         AnalysisResult.objects.filter(status="finished")
+        .exclude(submission__is_ring_trial=True)
         .values_list("sample_id", flat=True)
         .distinct()
     )

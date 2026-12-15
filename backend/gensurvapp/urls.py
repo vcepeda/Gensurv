@@ -29,6 +29,46 @@ urlpatterns = [
         name="submission_results_dashboard_api",
     ),
     path(
+        "api/submissions/<int:submission_id>/results/resistance-heatmap/",
+        views.SubmissionResistanceHeatmapAPIView.as_view(),
+        name="submission_resistance_heatmap_api",
+    ),
+    path(
+        "api/submissions/<int:submission_id>/results/clustering/",
+        views.SubmissionClusteringAPIView.as_view(),
+        name="submission_clustering_api",
+    ),
+    path(
+        "api/epidemiology/clusters/",
+        views.EpidemiologyClustersAPIView.as_view(),
+        name="epidemiology_clusters_api",
+    ),
+    path(
+        "api/epidemiology/resistance-mechanism/",
+        views.EpidemiologyResistanceMechanismAPIView.as_view(),
+        name="epidemiology_resistance_mechanism_api",
+    ),
+    path(
+        "api/epidemiology/plasmid-spread/",
+        views.EpidemiologyPlasmidSpreadAPIView.as_view(),
+        name="epidemiology_plasmid_spread_api",
+    ),
+    path(
+        "api/epidemiology/virulence-convergence/",
+        views.EpidemiologyVirulenceConvergenceAPIView.as_view(),
+        name="epidemiology_virulence_convergence_api",
+    ),
+    path(
+        "api/epidemiology/resistance-trend/",
+        views.EpidemiologyResistanceTrendAPIView.as_view(),
+        name="epidemiology_resistance_trend_api",
+    ),
+    path(
+        "api/epidemiology/geographic-spread/",
+        views.EpidemiologyGeographicSpreadAPIView.as_view(),
+        name="epidemiology_geographic_spread_api",
+    ),
+    path(
         "api/submissions/<int:submission_id>/samples/<str:sample_id>/result-files/",
         views.SubmissionSampleResultFilesAPIView.as_view(),
         name="submission_sample_result_files_api",

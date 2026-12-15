@@ -36,6 +36,7 @@ def load_bactopia_report() -> dict:
                     "rank": (row.get("rank") or "").strip(),
                     "reason": (row.get("reason") or "").strip(),
                     "species": (row.get("species") or "").strip(),
+                    "coverage": (row.get("qc_final_coverage") or "").strip() or None,
                 }
 
     _report_cache["mtime"] = mtime

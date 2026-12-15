@@ -40,7 +40,7 @@ def _calendar_months(counts):
 
 
 def build_gensurv_statistics():
-    submissions = Submission.objects.filter(submission_type__in=["gensurv", "bacteria"]).prefetch_related("files", "analysis_results")
+    submissions = Submission.objects.filter(submission_type__in=["gensurv", "bacteria"], is_ring_trial=False).prefetch_related("files", "analysis_results")
     taxonomy, _ = _load_ncbi_taxonomy_lookup()
     snomed, _ = _load_snomed_organism_lookup()
     distributions = {field: Counter() for field in DISTRIBUTION_FIELDS}

@@ -49,6 +49,11 @@ class Submission(models.Model):
     fastq_warnings = models.TextField(blank=True, null=True)
     metadata_statistics = models.JSONField(default=dict, blank=True)
 
+    is_ring_trial = models.BooleanField(
+        default=False,
+        help_text="Inter-laboratory proficiency-testing specimens, not real surveillance cases; excluded from cohort-level statistics.",
+    )
+
     upload_duration = models.FloatField(null=True, blank=True)
     client_total_upload_time = models.FloatField(null=True, blank=True)
     network_delay = models.FloatField(null=True, blank=True)

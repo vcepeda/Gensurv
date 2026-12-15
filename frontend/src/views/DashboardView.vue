@@ -82,6 +82,9 @@
                     <span class="badge" :class="submissionTypeBadgeClass(row)">
                       {{ submissionTypeLabel(row) }}
                     </span>
+                    <span v-if="row.is_ring_trial" class="badge bg-warning text-dark ring-trial-pill" title="Inter-laboratory proficiency-testing specimens, excluded from cohort statistics">
+                      Ring trial
+                    </span>
                   </td>
 
                   <td>
@@ -473,6 +476,12 @@ watch(selectedScope, () => {
   padding: 0.15em 0.4em;
   vertical-align: middle;
   letter-spacing: 0.03em;
+}
+
+.ring-trial-pill {
+  font-size: 0.65rem;
+  margin-left: 0.35em;
+  vertical-align: middle;
 }
 
 .submissions-page {

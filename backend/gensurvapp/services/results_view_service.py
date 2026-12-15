@@ -54,6 +54,7 @@ def _applies(entry: dict, species: str) -> bool:
 def _not_run(entry: dict) -> dict:
     return {
         "key": entry["key"], "title": entry["title"], "folder": entry["folder"],
+        "category": entry.get("category"),
         "status": "not_run", "columns": entry["columns"], "rows": [],
     }
 
@@ -94,6 +95,7 @@ def _read_entry(root: Path, sample_id: str, entry: dict) -> dict:
 
     return {
         "key": entry["key"], "title": entry["title"], "folder": entry["folder"],
+        "category": entry.get("category"),
         "status": "available", "columns": columns, "rows": rows,
     }
 

@@ -28,6 +28,21 @@
 
       </div>
 
+      <div class="card shadow-sm epi-teaser-card mb-4">
+        <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+          <div>
+            <div class="fw-semibold mb-1">Looking across submissions, or across users?</div>
+            <div class="text-muted small">
+              Cluster detection, resistance mechanism, plasmid spread and virulence convergence across
+              submissions and users live on Epidemiology — scoped to "My submissions" or "All users" there.
+            </div>
+          </div>
+          <RouterLink to="/epidemiology" class="btn btn-primary btn-sm flex-shrink-0">
+            Open Epidemiology view →
+          </RouterLink>
+        </div>
+      </div>
+
       <div class="card shadow-sm dashboard-card">
         <div class="card-header d-flex justify-content-between align-items-center">
           <span class="fw-semibold">Jobs</span>
@@ -59,6 +74,7 @@
                 <tr v-for="row in filteredRows" :key="row.submission_id" :class="{ 'own-row': row.is_own }">
                   <td>
                     <span class="badge" :class="submissionTypeBadgeClass(row)">{{ submissionTypeLabel(row) }}</span>
+                    <span v-if="row.is_ring_trial" class="badge bg-warning text-dark ring-trial-pill" title="Inter-laboratory proficiency-testing specimens, excluded from cohort statistics">Ring trial</span>
                   </td>
                     <td class="fw-semibold" :title="row.username">
                       #{{ row.submission_id }}
@@ -238,6 +254,12 @@ watch(selectedScope, fetchRows);
   letter-spacing: 0.03em;
 }
 
+.ring-trial-pill {
+  font-size: 0.65rem;
+  margin-left: 0.35em;
+  vertical-align: middle;
+}
+
 .submissions-page {
   padding: 1rem 0 2rem;
 }
@@ -246,6 +268,12 @@ watch(selectedScope, fetchRows);
   display: flex;
   justify-content: center;
   margin-top: 0.75rem;
+}
+
+.epi-teaser-card {
+  border: 1px solid #dfe6ee;
+  border-left: 3px solid var(--num-rose);
+  border-radius: 0.9rem;
 }
 
 .dashboard-card {

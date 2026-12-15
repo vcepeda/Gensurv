@@ -4,6 +4,10 @@
       <div class="card-body p-4">
         <h2 class="text-center mb-4">Login</h2>
 
+        <div v-if="sessionNotice" class="alert alert-warning" role="alert">
+          {{ sessionNotice }}
+        </div>
+
         <!-- show backend error -->
         <div v-if="error" class="alert alert-danger" role="alert">
           {{ error }}
@@ -65,6 +69,17 @@ const username = ref("");
 const password = ref("");
 const error = ref("");
 const loading = ref(false);
+
+// router.js's navigation guard sends here with ?next=<path> whenever a
+// requiresAuth route couldn't confirm a live session (never logged in on
+// this load, or the session expired/was invalidated server-side) - without
+// this, that bounce looks like the destination page is just broken/missing
+// rather than a login prompt.
+const nextQuery = router.currentRoute.value.query.next;
+const sessionNotice =
+  nextQuery && nextQuery !== "/"
+    ? "You've been signed out (your session may have expired). Please sign in again to continue."
+    : "";
 
 async function onSubmit() {
   error.value = "";

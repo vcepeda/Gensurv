@@ -18,7 +18,7 @@ def build_statistics_overview():
     }
     project_samples = defaultdict(set)
     sample_statuses = {}
-    submissions = list(Submission.objects.all().order_by("id"))
+    submissions = list(Submission.objects.filter(is_ring_trial=False).order_by("id"))
     submission_types = {}
     uploads = Counter()
     platform = Counter()

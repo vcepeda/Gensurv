@@ -58,6 +58,9 @@
             <li class="nav-item">
               <RouterLink class="nav-link" to="/statistics" active-class="active" @click="closeNavbar">Statistics</RouterLink>
             </li>
+            <li v-if="auth.isAuthenticated" class="nav-item">
+              <RouterLink class="nav-link" to="/epidemiology" active-class="active" @click="closeNavbar">Epidemiology</RouterLink>
+            </li>
             <!-- <li class="nav-item">
               <RouterLink class="nav-link" to="/search" active-class="active">Search</RouterLink>
             </li> -->

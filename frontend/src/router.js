@@ -21,9 +21,11 @@ import SubmissionResultsView from "./views/SubmissionResultView.vue"
 import SubmissionResultsDashboardView from "./views/SubmissionResultsDashboardView.vue"
 import SubmissionSampleResultFilesView from "./views/SubmissionSampleResultFilesView.vue"
 import SubmissionSampleResultFileView from "./views/SubmissionSampleResultFileView.vue"
+import SampleReportView from "./views/SampleReportView.vue"
 import MetadataFileView from "./views/MetadataFileView.vue"
 import MetadataStatisticsView from "./views/MetadataStatisticsView.vue"
 import GlobalStatisticsView from "./views/GlobalStatisticsView.vue"
+import EpidemiologyView from "./views/EpidemiologyView.vue"
 
 const routes = [
   { path: "/", component: HomeView },
@@ -59,6 +61,12 @@ const routes = [
     component: GlobalStatisticsView,
   },
   {
+    path: "/epidemiology",
+    name: "epidemiology",
+    component: EpidemiologyView,
+    meta: { requiresAuth: true },
+  },
+  {
       path: "/submissions/:submissionId/results",
       name: "submission_results",
       component: SubmissionResultsView,
@@ -67,6 +75,11 @@ const routes = [
       path: "/submissions/:submissionId/results/dashboard",
       name: "submission_results_dashboard",
       component: SubmissionResultsDashboardView,
+    },
+  {
+      path: "/submissions/:submissionId/results/:sampleId/report",
+      name: "submission_sample_report",
+      component: SampleReportView,
     },
   {
       path: "/submissions/:submissionId/results/:sampleId/files",

@@ -71,6 +71,7 @@ class SubmissionDashboardRowSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
     submission_type = serializers.CharField(required=False, default="gensurv")
     is_own = serializers.BooleanField()
+    is_ring_trial = serializers.BooleanField(required=False, default=False)
 
     metadata = serializers.DictField()
     antibiotics = serializers.DictField()
