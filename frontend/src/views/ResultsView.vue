@@ -101,7 +101,7 @@
             </table>
           </div>
 
-          <div v-if="loading" class="text-muted">Loading…</div>
+          <ResultsLoadingBar v-if="loading" />
         </div>
       </div>
     </template>
@@ -111,6 +111,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue";
 import apiClient from "@/api/client";
+import ResultsLoadingBar from "@/components/ResultsLoadingBar.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const authStore = useAuthStore();
