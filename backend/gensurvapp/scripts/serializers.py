@@ -82,6 +82,7 @@ class SubmissionDashboardRowSerializer(serializers.Serializer):
 
 class SubmissionSampleListSerializer(serializers.Serializer):
     submission_id = serializers.IntegerField()
+    submission_type = serializers.CharField()
     sample_ids = serializers.ListField(child=serializers.CharField())
     fastq_files = serializers.ListField(child=serializers.DictField(), required=False)
     antibiotics_files = serializers.ListField(child=serializers.DictField(), required=False)

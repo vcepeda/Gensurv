@@ -148,12 +148,12 @@
                   <td>
                     <RouterLink
                       v-if="row.qc?.total > 0"
-                      :to="{ name: 'submission_results_dashboard', params: { submissionId: row.submission_id } }"
+                      :to="{ name: resultsRouteName(row), params: { submissionId: row.submission_id } }"
                       class="badge text-decoration-none"
                       :class="qcBadgeClass(row.qc)"
-                      :title="row.qc.failed > 0 ? `${row.qc.failed} sample(s) failed QC` : 'All samples passed QC'"
+                      :title="qcBadgeTitle(row)"
                     >
-                      {{ row.qc.succeeded }}/{{ row.qc.total }} passed
+                      {{ row.qc.succeeded }}/{{ row.qc.total }} {{ isNorovirusRow(row) ? "analysed" : "passed" }}
                     </RouterLink>
                     <span v-else class="text-muted">&mdash;</span>
                   </td>
@@ -166,7 +166,7 @@
                       <RouterLink
                         class="btn btn-primary btn-sm results-button"
                         :class="{ disabled: !hasCompletedStatus(row) }"
-                        :to="{ name: 'submission_results_dashboard', params: { submissionId: row.submission_id } }"
+                        :to="{ name: resultsRouteName(row), params: { submissionId: row.submission_id } }"
                         :aria-disabled="!hasCompletedStatus(row)"
                         :title="!hasCompletedStatus(row) ? 'Results pending' : 'View Results'"
                         @click="!hasCompletedStatus(row) && $event.preventDefault()"
@@ -344,14 +344,41 @@ function metadataViewerHref(fileUrl, fileName) {
 
 function qcBadgeClass(qc) {
   if (!qc || qc.total === 0) return "bg-num-slate-40 text-dark";
-  if (qc.failed === 0) return "bg-num-aqua-40 text-dark";
-  const failRate = qc.failed / qc.total;
-  return failRate > 0.5 ? "bg-num-rose-40 text-dark" : "bg-num-gold-40 text-dark";
+  if (qc.failed > 0) {
+    const failRate = qc.failed / qc.total;
+    return failRate > 0.5 ? "bg-num-rose-40 text-dark" : "bg-num-gold-40 text-dark";
+  }
+  if (qc.pending > 0) return qc.succeeded > 0 ? "bg-num-gold-40 text-dark" : "bg-num-slate-40 text-dark";
+  return "bg-num-aqua-40 text-dark";
+}
+
+function isNorovirusRow(row) {
+  // Also covers COGDAT: neither type has a Bactopia-report row for its
+  // samples, so "N/M analysed" (AnalysisResult.status-based) replaces the
+  // Bactopia pass/fail wording for both, not just norovirus.
+  return row.submission_type === "num-sar_norovirus" || row.submission_type === "cogdat";
+}
+
+function qcBadgeTitle(row) {
+  if (isNorovirusRow(row)) {
+    // No Bactopia-report pass/fail concept applies here - "succeeded" means
+    // "AnalysisResult reports this sample as finished", not a QC judgment.
+    return `${row.qc.succeeded} of ${row.qc.total} sample(s) analysed`;
+  }
+  return row.qc.failed > 0 ? `${row.qc.failed} sample(s) failed QC` : "All samples passed QC";
 }
 
 function hasCompletedStatus(row) {
   const statuses = Object.values(row.analysis?.statuses || {});
   return statuses.some((status) => status === "completed" || status === "finished");
+}
+
+function resultsRouteName(row) {
+  // The Bactopia-shaped per-submission dashboard (submission_results_dashboard)
+  // determines pass/fail from load_bactopia_report(), which never has norovirus
+  // sample ids - it would render an empty, useless table even once linked.
+  // Norovirus submissions have their own results page instead.
+  return row.submission_type === "num-sar_norovirus" ? "submission_results" : "submission_results_dashboard";
 }
 
 function isArchiveSubmission(row) {

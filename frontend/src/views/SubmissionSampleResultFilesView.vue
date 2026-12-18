@@ -5,10 +5,22 @@
         <h1 class="mb-1">Sample {{ sampleId }} Result Files</h1>
         <p class="text-muted mb-1">Submission {{ submissionId }}</p>
         <p class="lead mb-1">Explore the results for the samples in this submission.</p>
-        <p class="mb-0">
-          The analysis was done using
-          <a href="https://bactopia.io/full-guide" target="_blank" rel="noopener noreferrer">bactopia.io</a>.
-        </p>
+        <PipelineAttribution class="mb-0" />
+        <details class="stage-legend small text-muted mt-1">
+          <summary>What the pipeline steps mean</summary>
+          <ul class="list-unstyled mb-0 mt-1">
+            <li><strong>gather:</strong> Collects the input read files and records their metadata before analysis begins.</li>
+            <li><strong>qc:</strong> Assesses the raw reads and filters out poor-quality data.</li>
+            <li><strong>assembler:</strong> Assembles the quality-controlled reads into contigs.</li>
+            <li><strong>annotator:</strong> Annotates the assembled contigs, identifying genes, proteins, rRNA and tRNA.</li>
+            <li><strong>sketcher:</strong> Builds MinHash sketches of the reads and compares them against RefSeq and GTDB to estimate the sample's closest known genomes.</li>
+            <li><strong>gtdbtk:</strong> Assigns a standardised bacterial species classification.</li>
+            <li><strong>mlst:</strong> Determines the sequence type of the assembly by scanning it against PubMLST typing schemes.</li>
+            <li><strong>amrfinderplus:</strong> Screens the assembly and its proteins for acquired resistance genes and resistance-associated point mutations.</li>
+            <li><strong>merlin:</strong> Runs species-specific typing tools chosen from the sample's own species, using the sketcher's distances. Kleborate, ECTyper, ShigaTyper and the other per-species folders under tools/ come from here.</li>
+            <li><strong>plasmid_mge:</strong> Reports resistance genes carried on plasmids and other mobile genetic elements. AMRGenSurv's own stage, rather than part of Bactopia.</li>
+          </ul>
+        </details>
       </div>
 
       <!-- <RouterLink
@@ -48,6 +60,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import apiClient from "@/api/client";
 import ResultTreeNode from "@/components/ResultTreeNode.vue";
+import PipelineAttribution from "@/components/PipelineAttribution.vue";
 
 const PREVIEWABLE_EXTENSIONS = new Set([".html", ".htm", ".csv", ".tsv", ".txt"]);
 
@@ -120,6 +133,15 @@ onMounted(fetchTree);
 <style scoped>
 .result-browser-page {
   min-height: 70vh;
+}
+
+.stage-legend summary {
+  cursor: pointer;
+  color: #0d6efd;
+}
+
+.stage-legend li {
+  margin-bottom: 0.15rem;
 }
 
 .tree-panel {

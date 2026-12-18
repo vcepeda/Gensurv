@@ -736,6 +736,7 @@ class SubmissionSamplesAPIView(APIView):
 
         payload = {
             "submission_id": submission.id,
+            "submission_type": submission.submission_type,
             "sample_ids": sample_ids,
             "fastq_files": fastq_files,
             "antibiotics_files": antibiotics_files,
@@ -1805,6 +1806,60 @@ def _all_finished_cluster_nodes(ring_trial_only: bool = False) -> dict[str, dict
     return nodes
 
 
+_RING_TRIAL_SUFFIX_RE = re.compile(r"(-FR|RV)$", re.IGNORECASE)
+_RING_TRIAL_ID_RE = re.compile(r"^NRZ-?(.+)$", re.IGNORECASE)
+
+
+def _normalize_ring_trial_specimen(sample_id: str) -> str:
+    """Strips each lab's own ID suffix (SandraReuter's "-FR", mellmann's
+    "RV") and normalizes to the shared "NRZ-xxxxx" form dlehmenk's bare IDs
+    already use, so the same physical specimen lines up across labs
+    regardless of who submitted it."""
+    stripped = _RING_TRIAL_SUFFIX_RE.sub("", sample_id.strip())
+    match = _RING_TRIAL_ID_RE.match(stripped)
+    return f"NRZ-{match.group(1)}" if match else stripped
+
+
+def _build_ring_trial_concordance() -> dict:
+    """Per-specimen inter-lab concordance for the Ring trial proficiency
+    panel: groups each lab's own copy of a reference specimen back together
+    by normalized ID, then shows what each lab's own pipeline called it -
+    species, MLST (GTDB scheme ST), key-resistance genes - side by side.
+    This is a calls-agreement check, answerable today from each lab's own
+    independently-run pipeline; unlike genomic cluster detection it needs no
+    joint cross-batch snippy_st run."""
+    samples = _all_finished_gensurv_samples(ring_trial_only=True)
+
+    by_specimen: dict[str, dict[str, dict]] = {}
+    labs: set[str] = set()
+    for sample in samples.values():
+        specimen = _normalize_ring_trial_specimen(sample["sample_id"])
+        username = sample["username"]
+        labs.add(username)
+        key_resistance = _read_key_resistance(sample["root"], sample["file_sample_id"])
+        by_specimen.setdefault(specimen, {})[username] = {
+            "sample_id": sample["sample_id"],
+            "submission_id": sample["submission_id"],
+            "species": sample["species"],
+            "st": _read_sequence_type(sample["root"], sample["file_sample_id"]),
+            "genes": sorted({g["gene"] for g in key_resistance["genes"]}),
+        }
+
+    rows = []
+    for specimen in sorted(by_specimen):
+        calls = by_specimen[specimen]
+        species_values = {c["species"] for c in calls.values() if c["species"]}
+        st_values = {c["st"] for c in calls.values() if c["st"]}
+        rows.append({
+            "specimen": specimen,
+            "labs": calls,
+            "species_agree": len(species_values) <= 1,
+            "st_agree": len(st_values) <= 1,
+        })
+
+    return {"labs": sorted(labs), "specimens": rows}
+
+
 _chromosomal_mechanisms_cache = {"mtime": None, "rows": {}}
 
 
@@ -1980,6 +2035,17 @@ class EpidemiologyClustersAPIView(APIView):
         for c in clusters:
             c.pop("usernames", None)
         return Response({"clusters": clusters})
+
+
+class EpidemiologyRingTrialConcordanceAPIView(APIView):
+    """Specimen-level inter-lab concordance for Ring trial scope - available
+    independent of the cross-batch snippy_st run that genomic cluster
+    detection is waiting on."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(_build_ring_trial_concordance())
 
 
 class EpidemiologyResistanceMechanismAPIView(APIView):

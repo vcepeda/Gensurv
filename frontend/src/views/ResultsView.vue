@@ -28,7 +28,7 @@
 
       </div>
 
-      <div class="card shadow-sm epi-teaser-card mb-4">
+      <div v-if="typeFilter !== 'COGDAT'" class="card shadow-sm epi-teaser-card mb-4">
         <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
           <div>
             <div class="fw-semibold mb-1">Looking across submissions, or across users?</div>
@@ -90,12 +90,12 @@
                   <td>
                     <RouterLink
                       v-if="row.qc?.total > 0"
-                      :to="{ name: 'submission_results_dashboard', params: { submissionId: row.submission_id } }"
+                      :to="{ name: resultsRouteName(row), params: { submissionId: row.submission_id } }"
                       class="badge text-decoration-none"
                       :class="qcBadgeClass(row.qc)"
-                      :title="row.qc.failed > 0 ? `${row.qc.failed} sample(s) failed QC` : 'All samples passed QC'"
+                      :title="qcBadgeTitle(row)"
                     >
-                      {{ row.qc.succeeded }}/{{ row.qc.total }} passed
+                      {{ row.qc.succeeded }}/{{ row.qc.total }} {{ isNorovirusRow(row) ? "analysed" : "passed" }}
                     </RouterLink>
                     <span v-else class="text-muted">&mdash;</span>
                   </td>
@@ -103,7 +103,7 @@
                     <RouterLink
                       class="btn btn-primary btn-sm results-button"
                       :class="{ disabled: !hasCompletedStatus(row) }"
-                      :to="{ name: 'submission_results_dashboard', params: { submissionId: row.submission_id } }"
+                      :to="{ name: resultsRouteName(row), params: { submissionId: row.submission_id } }"
                       :aria-disabled="!hasCompletedStatus(row)"
                       :title="!hasCompletedStatus(row) ? 'Results pending' : 'View Results'"
                       @click="!hasCompletedStatus(row) && $event.preventDefault()"
@@ -177,6 +177,14 @@ function hasCompletedStatus(row) {
   return sampleStatuses(row).some((status) => status === "completed" || status === "finished");
 }
 
+function resultsRouteName(row) {
+  // The Bactopia-shaped per-submission dashboard determines pass/fail from
+  // load_bactopia_report(), which never has norovirus sample ids - it would
+  // render an empty, useless table even once linked. Norovirus submissions
+  // have their own results page instead.
+  return row.submission_type === "num-sar_norovirus" ? "submission_results" : "submission_results_dashboard";
+}
+
 function statusLabel(row) {
   const statuses = sampleStatuses(row);
   if (statuses.length === 0) return "Pending";
@@ -199,9 +207,28 @@ function statusBadgeClass(row) {
 
 function qcBadgeClass(qc) {
   if (!qc || qc.total === 0) return "bg-num-slate-40 text-dark";
-  if (qc.failed === 0) return "bg-num-aqua-40 text-dark";
-  const failRate = qc.failed / qc.total;
-  return failRate > 0.5 ? "bg-num-rose-40 text-dark" : "bg-num-gold-40 text-dark";
+  if (qc.failed > 0) {
+    const failRate = qc.failed / qc.total;
+    return failRate > 0.5 ? "bg-num-rose-40 text-dark" : "bg-num-gold-40 text-dark";
+  }
+  if (qc.pending > 0) return qc.succeeded > 0 ? "bg-num-gold-40 text-dark" : "bg-num-slate-40 text-dark";
+  return "bg-num-aqua-40 text-dark";
+}
+
+function isNorovirusRow(row) {
+  // Also covers COGDAT: neither type has a Bactopia-report row for its
+  // samples, so "N/M analysed" (AnalysisResult.status-based) replaces the
+  // Bactopia pass/fail wording for both, not just norovirus.
+  return row.submission_type === "num-sar_norovirus" || row.submission_type === "cogdat";
+}
+
+function qcBadgeTitle(row) {
+  if (isNorovirusRow(row)) {
+    // No Bactopia-report pass/fail concept applies here - "succeeded" means
+    // "AnalysisResult reports this sample as finished", not a QC judgment.
+    return `${row.qc.succeeded} of ${row.qc.total} sample(s) analysed`;
+  }
+  return row.qc.failed > 0 ? `${row.qc.failed} sample(s) failed QC` : "All samples passed QC";
 }
 
 async function fetchRows() {

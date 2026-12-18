@@ -20,23 +20,23 @@
           </select>
           <span class="text-muted small">Switch between your own submissions</span>
         </div>
-        <p class="lead mb-1">Explore each sample's pipeline status and results, from Bactopia's own QC summary.</p>
-        <p class="mb-1">
-          The analysis was done using
-          <a href="https://github.com/vcepeda/AMRGenSurv" target="_blank" rel="noopener noreferrer">AMRGenSurv</a>.
-        </p>
+        <p class="lead mb-1">Explore each sample's pipeline status and results.</p>
+        <PipelineAttribution class="mb-1" />
         <ul class="qc-legend list-unstyled small text-muted mb-0">
           <li><span class="badge text-bg-warning">gold</span> Coverage &ge;100x, Quality &ge;Q30, Read length &ge;95bp, Contigs &lt;100</li>
           <li><span class="badge text-bg-light border">silver</span> Coverage &ge;50x, Quality &ge;Q20, Read length &ge;75bp, Contigs &lt;200</li>
           <li><span class="badge text-bg-secondary">bronze</span> Coverage &ge;20x, Quality &ge;Q12, Read length &ge;49bp, Contigs &lt;500</li>
-          <li><span class="badge text-bg-danger">exclude</span> It failed to meet the bronze cutoffs or another rigorous quality control check. Please see the reason for exclusion next to the "exclude" label on the sample.</li>
+          <li><span class="badge text-bg-danger">exclude</span> Below the bronze cutoffs, or failed another quality check. The reason appears next to the "exclude" label on the sample.</li>
         </ul>
         <details class="stage-legend small text-muted mt-1">
-          <summary>What do Gather / QC / Assembler / ... mean?</summary>
+          <summary>What the columns mean</summary>
           <ul class="list-unstyled mb-0 mt-1">
-            <li v-for="stage in legendStageOrder" :key="stage">
-              <strong>{{ stageLabel(stage) }}:</strong> {{ stageDescription(stage) }}
-            </li>
+            <li><strong>Species · ST:</strong> The species call and its multi-locus sequence type.</li>
+            <li><strong>Key resistance:</strong> Resistance genes found, grouped by class: carbapenemase, ESBL, aminoglycoside (16S), and so on. The full count links to all genes for that sample.</li>
+            <li><strong>Typing:</strong> Species-specific typing. For Klebsiella: Kleborate's resistance score (0&ndash;3, from ESBL/carbapenemase genes and colistin resistance) and virulence score (0&ndash;5, from yersiniabactin/colibactin/aerobactin), plus K-locus and O-locus. For E. coli: phylogroup and serotype.</li>
+            <li><strong>Assembly:</strong> Number of contigs and total assembly size.</li>
+            <li><strong>Sequencing technology:</strong> The platform or platforms the sample was sequenced on.</li>
+            <li><strong>Quality:</strong> The quality tier and mean coverage.</li>
           </ul>
         </details>
         </template>
@@ -472,6 +472,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import apiClient from "@/api/client";
 import ResultsLoadingBar from "@/components/ResultsLoadingBar.vue";
+import PipelineAttribution from "@/components/PipelineAttribution.vue";
 
 const STAGE_LABELS = {
   gather: "Gather",
@@ -490,19 +491,6 @@ const RANK_BADGE_CLASSES = {
   silver: "text-bg-light border",
   bronze: "text-bg-secondary",
   exclude: "text-bg-danger",
-};
-
-// Kept in sync with STAGE_DESCRIPTIONS in ResultTreeNode.vue
-const STAGE_DESCRIPTIONS = {
-  gather: "Collects all the raw sequencing data in one place, downloading samples from ENA/SRA or NCBI as needed.",
-  qc: "Performs quality control on the raw reads, assessing and filtering out poor-quality data.",
-  gtdbtk: "Assigns a standardized bacterial species classification.",
-  assembler: "Assembles the quality-controlled reads into contigs.",
-  annotator: "Annotates the assembled contigs, identifying genes, proteins, rRNA, and tRNA.",
-  sketcher: "Creates genomic sketches of the contigs and queries reference databases for rapid taxonomic classification.",
-  snippy_st: "Compares related isolates using core-genome variants.",
-  mlst: "Determines the sequence type of the assembly by scanning it against PubMLST typing schemes.",
-  plasmid_mge: "Reports resistance genes found on plasmids and mobile genetic elements.",
 };
 
 const route = useRoute();
@@ -593,7 +581,6 @@ const submissionTypeLabel = computed(() => ({
 const loading = ref(false);
 const error = ref("");
 const stageOrder = ref([]);
-const legendStageOrder = computed(() => stageOrder.value.filter((s) => s !== "gather" && s !== "snippy_st"));
 // Gather/Snippy/Assembler/Annotator aren't shown as per-sample tool badges
 // anywhere on this dashboard (Gather/Snippy dropped entirely, Assembler/
 // Annotator live on the report page instead) - everything else still shows
@@ -732,10 +719,6 @@ function toggleSample(sampleId) {
 
 function stageLabel(stage) {
   return STAGE_LABELS[stage] || stage;
-}
-
-function stageDescription(stage) {
-  return STAGE_DESCRIPTIONS[stage] || "";
 }
 
 function rankBadgeClass(rank) {

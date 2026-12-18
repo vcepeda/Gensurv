@@ -74,17 +74,21 @@ function extensionOf(name) {
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
 }
 
-// One-sentence descriptions of each Bactopia pipeline stage, keyed by result folder name.
+// One-sentence descriptions of each pipeline stage, keyed by result folder name, in run
+// order. Also surfaced as the "What the pipeline steps mean" glossary on the results tree
+// page (SubmissionSampleResultFilesView.vue) - keep both in sync.
 // See https://bactopia.io/full-guide
 const STAGE_DESCRIPTIONS = {
-  gather: "Collects all the raw sequencing data in one place, downloading samples from ENA/SRA or NCBI as needed.",
-  qc: "Performs quality control on the raw reads, assessing and filtering out poor-quality data.",
+  gather: "Collects the input read files and records their metadata before analysis begins.",
+  qc: "Assesses the raw reads and filters out poor-quality data.",
   assembler: "Assembles the quality-controlled reads into contigs.",
-  annotator: "Annotates the assembled contigs, identifying genes, proteins, rRNA, and tRNA.",
-  sketcher: "Creates genomic sketches of the contigs and queries reference databases for rapid taxonomic classification.",
+  annotator: "Annotates the assembled contigs, identifying genes, proteins, rRNA and tRNA.",
+  sketcher: "Builds MinHash sketches of the reads and compares them against RefSeq and GTDB to estimate the sample's closest known genomes.",
+  gtdbtk: "Assigns a standardised bacterial species classification.",
   mlst: "Determines the sequence type of the assembly by scanning it against PubMLST typing schemes.",
-  amrfinderplus: "Identifies antibiotic resistance genes and mutations in the contigs and proteins.",
-  merlin: "Automatically runs species-specific typing tools based on the sample's taxonomic classification. Depending on species, this can include: Kleborate, ClermonTyping, ECTyper, ShigaTyper, ShigEiFinder, ShigaPass, and STECFinder.",
+  amrfinderplus: "Screens the assembly and its proteins for acquired resistance genes and resistance-associated point mutations.",
+  merlin: "Runs species-specific typing tools chosen from the sample's own species, using the sketcher's distances. Kleborate, ECTyper, ShigaTyper and the other per-species folders under tools/ come from here.",
+  plasmid_mge: "Reports resistance genes carried on plasmids and other mobile genetic elements. AMRGenSurv's own stage, rather than part of Bactopia.",
 };
 
 const isDirectory = computed(() => props.node?.type === "directory");

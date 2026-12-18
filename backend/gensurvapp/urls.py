@@ -1,6 +1,6 @@
 # gensurvapp/urls_api.py
 from django.urls import path
-from . import views
+from . import views, views_amplicon, views_norotracer
 
 app_name = "gensurvapp_api"
 
@@ -44,6 +44,11 @@ urlpatterns = [
         name="epidemiology_clusters_api",
     ),
     path(
+        "api/epidemiology/ring-trial-concordance/",
+        views.EpidemiologyRingTrialConcordanceAPIView.as_view(),
+        name="epidemiology_ring_trial_concordance_api",
+    ),
+    path(
         "api/epidemiology/resistance-mechanism/",
         views.EpidemiologyResistanceMechanismAPIView.as_view(),
         name="epidemiology_resistance_mechanism_api",
@@ -84,6 +89,30 @@ urlpatterns = [
         name="submission_sample_result_file_api",
     ),
     path("api/submissions/<int:submission_id>/statistics/", views.SubmissionStatisticsAPIView.as_view(), name="submission_statistics_api"),
+
+    # amplicon-nf (norovirus)
+    path(
+        "api/submissions/<int:submission_id>/amplicon-results/",
+        views_amplicon.AmpliconResultsAPIView.as_view(),
+        name="amplicon_results_api",
+    ),
+    path(
+        "api/submissions/<int:submission_id>/amplicon-results/file/",
+        views_amplicon.AmpliconResultFileAPIView.as_view(),
+        name="amplicon_result_file_api",
+    ),
+
+    # NoroTracer (norovirus)
+    path(
+        "api/submissions/<int:submission_id>/norotracer-results/",
+        views_norotracer.NoroTracerResultsAPIView.as_view(),
+        name="norotracer_results_api",
+    ),
+    path(
+        "api/submissions/<int:submission_id>/norotracer-results/file/",
+        views_norotracer.NoroTracerResultFileAPIView.as_view(),
+        name="norotracer_result_file_api",
+    ),
     path("api/statistics/global/", views.GlobalStatisticsAPIView.as_view(), name="global_statistics_api"),
 
 ]

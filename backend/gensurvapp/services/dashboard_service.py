@@ -117,12 +117,35 @@ def build_dashboard_rows_for_user(user, scope: str = "all"):
         antibiotics_resub_count = history_lookup.get((submission.id, "antibiotics_raw"), 0)
 
         qc_summary = {"succeeded": 0, "failed": 0, "pending": 0, "total": 0}
-        for sid, sample_status in sample_analysis_status.items():
-            if sample_status != "finished":
-                continue
-            outcome = classify_rank(report_rows.get(sid, {}).get("rank"))
-            qc_summary[outcome] += 1
-            qc_summary["total"] += 1
+        # classify_rank() reads load_bactopia_report(), which never has a row
+        # for a norovirus sample id, nor (confirmed separately) a COGDAT one
+        # either - 0 of 1735 "finished" COGDAT sample rows match the report
+        # under any naming convention, not a naming mismatch, these samples
+        # are simply absent from it. QC pass/fail has no Bactopia-report
+        # meaning for either type, so skip that loop for both.
+        if submission.submission_type not in ("num-sar_norovirus", "cogdat"):
+            for sid, sample_status in sample_analysis_status.items():
+                if sample_status != "finished":
+                    continue
+                outcome = classify_rank(report_rows.get(sid, {}).get("rank"))
+                qc_summary[outcome] += 1
+                qc_summary["total"] += 1
+        else:
+            # No Bactopia-report pass/fail concept applies to either type,
+            # but reporting a bare "—" here reads as "nothing happened" even
+            # once the real pipeline has produced output and linked it (for
+            # COGDAT: its own Bactopia assembly/FastQC run, surfaced
+            # separately via SubmissionResultsDashboardAPIView's own COGDAT
+            # branch, not this report). "succeeded" is repurposed as
+            # "AnalysisResult reports this sample as finished" (not a QC
+            # judgment) so the frontend can show "N/M analysed" instead,
+            # honestly, without implying a pass/fail this report never makes
+            # for either type.
+            qc_summary["total"] = len(sample_analysis_status)
+            qc_summary["succeeded"] = sum(
+                1 for status in sample_analysis_status.values() if status == "finished"
+            )
+            qc_summary["pending"] = qc_summary["total"] - qc_summary["succeeded"]
 
         rows.append({
             "submission": submission,
